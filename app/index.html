@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pflanzenlabor</title>
+  <meta name="description" content="Klima, Bewässerung und Pflanzen im Schlafzimmer-Labor">
+  <meta name="theme-color" content="#1f5f3f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="32" height="32">
+      <div>
+        <h1>Pflanzenlabor</h1>
+        <span id="status" class="pill" data-state="getrennt">nicht verbunden</span>
+      </div>
+    </div>
+    <button id="connect" class="btn primary">Verbinden</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-view="klima" aria-selected="true">Klima</button>
+    <button role="tab" data-view="pflanzen" aria-selected="false">Pflanzen</button>
+    <button role="tab" data-view="wasser" aria-selected="false">Bewässerung</button>
+    <button role="tab" data-view="kamera" aria-selected="false">Kamera</button>
+    <button role="tab" data-view="einstellungen" aria-selected="false">Einstellungen</button>
+  </nav>
+
+  <main>
+    <!-- ================= KLIMA ================= -->
+    <section id="view-klima" class="view">
+      <div id="no-bt" class="note warn" hidden>
+        Dieser Browser kann kein Bluetooth. Öffne die App in <b>Chrome</b> (Android, Windows, Mac) oder <b>Edge</b>.
+        Die gespeicherten Kurven siehst du trotzdem.
+      </div>
+      <div id="demo-note" class="note" hidden>
+        Du siehst <b>Demo-Daten</b>, keine echten Messungen. <button class="link" id="demo-off">Demo beenden</button>
+      </div>
+      <div id="sync-note" class="note" hidden></div>
+
+      <div class="tiles">
+        <article class="tile" data-kind="temp">
+          <h2>Temperatur</h2>
+          <div class="big"><span id="t-now">–</span><small>°C</small></div>
+          <p class="sub" id="t-range">24 h: –</p>
+        </article>
+        <article class="tile" data-kind="hum">
+          <h2>Luftfeuchte</h2>
+          <div class="big"><span id="h-now">–</span><small>%</small></div>
+          <p class="sub" id="h-range">24 h: –</p>
+        </article>
+        <article class="tile risk" id="risk" data-level="none">
+          <h2>Schimmelrisiko</h2>
+          <div class="big small-big" id="risk-text">–</div>
+          <p class="sub" id="risk-sub">Warnung ab 65 % über 3 Stunden oder über 75 %</p>
+        </article>
+      </div>
+      <p class="stamp" id="stamp">Noch keine Messung</p>
+
+      <div class="ranges" role="group" aria-label="Zeitraum">
+        <button data-range="6h">6 h</button>
+        <button data-range="24h" class="on">24 h</button>
+        <button data-range="7d">7 Tage</button>
+        <button data-range="30d">30 Tage</button>
+        <button data-range="all">Alles</button>
+      </div>
+
+      <article class="card">
+        <header><h3>Temperatur</h3><span class="legend"><i class="sw band"></i>Wohlfühlbereich 18–26 °C</span></header>
+        <canvas id="chart-t" class="chart"></canvas>
+      </article>
+      <article class="card">
+        <header><h3>Luftfeuchte</h3><span class="legend"><i class="sw band"></i>gut 40–65 %<i class="sw warn"></i>Schimmelgrenze</span></header>
+        <canvas id="chart-h" class="chart"></canvas>
+      </article>
+
+      <div class="row">
+        <span class="muted" id="count">–</span>
+        <span class="spacer"></span>
+        <button class="btn" id="export">CSV exportieren</button>
+        <button class="btn" id="demo-on">Demo-Daten</button>
+      </div>
+    </section>
+
+    <!-- ================= SPÄTER ================= -->
+    <section id="view-pflanzen" class="view" hidden>
+      <div class="soon">
+        <h2>Pflanzen</h2>
+        <p>Hier kommt pro Pflanze eine Karte: Name, Kennung (zum Beispiel GR-K01-B), Linie Zimmerpflanze oder Bonsai, Fotos und Notizen.</p>
+        <ul>
+          <li>Granatapfel 'Nana', GR-K01-B</li>
+          <li>Ficus, FI-K01-B</li>
+          <li>Portulacaria, PO-K01-B</li>
+          <li>Kaffee, KA-K01-G</li>
+        </ul>
+      </div>
+    </section>
+    <section id="view-wasser" class="view" hidden>
+      <div class="soon">
+        <h2>Bewässerung</h2>
+        <p>Sobald die Bodenfeuchtesensoren und Pumpen angeschlossen sind, zeigt diese Seite pro Topf die Feuchte-Kurve, wann gegossen wurde, den Tankstand und den Lecksensor. Schwelle, Menge und Pause stellst du hier pro Pflanze ein.</p>
+      </div>
+    </section>
+    <section id="view-kamera" class="view" hidden>
+      <div class="soon">
+        <h2>Kamera</h2>
+        <p>Später: tägliche Fotos pro Pflanze und ein Zeitraffer vom Wachstum.</p>
+      </div>
+    </section>
+
+    <!-- ================= EINSTELLUNGEN ================= -->
+    <section id="view-einstellungen" class="view" hidden>
+      <article class="card form">
+        <h3>Temperatur-Korrektur</h3>
+        <p class="muted">Der Sensor sitzt auf der Platine und wird vom Chip leicht mitgeheizt, am USB-Kabel oft 1 bis 2 °C. Vergleiche einmal mit einem normalen Thermometer und trage die Differenz ein (zum Beispiel −1.5).</p>
+        <label>Korrektur in °C <input type="number" id="offset" step="0.1" min="-10" max="10" value="0"></label>
+      </article>
+      <article class="card form">
+        <h3>Daten</h3>
+        <p class="muted" id="data-info">–</p>
+        <div class="row">
+          <button class="btn" id="resync">Alles neu vom Feather holen</button>
+          <button class="btn danger" id="wipe">Gespeicherte Daten löschen</button>
+        </div>
+      </article>
+      <article class="card form">
+        <h3>Über</h3>
+        <p class="muted">Pflanzenlabor-App 0.1. Die Messwerte liegen nur auf diesem Gerät. Der Feather speichert 14 Tage, jedes Gerät holt beim Verbinden nach, was ihm fehlt.</p>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
