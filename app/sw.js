@@ -1,5 +1,5 @@
 // Offline-Cache: App startet auch ohne Internet. Bei Änderungen VERSION erhöhen.
-const VERSION = 'labor-0.1.1';
+const VERSION = 'labor-0.1.2';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/ble.js', 'js/store.js', 'js/chart.js', 'js/demo.js',
@@ -7,7 +7,10 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' umgeht den Browser-Cache (GitHub Pages: max-age=600),
+  // sonst landet nach einem Update die alte Version im neuen Cache.
+  const frisch = FILES.map((f) => new Request(f, { cache: 'reload' }));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(frisch)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

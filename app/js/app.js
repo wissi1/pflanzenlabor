@@ -173,6 +173,7 @@ lab.addEventListener('status', (e) => {
   $('#status').dataset.state = s;
   $('#status').textContent = STATUS[s] || s;
   $('#connect').textContent = s === 'getrennt' ? 'Verbinden' : 'Trennen';
+  if (s === 'verbinden' && $('#sync-note').textContent.startsWith('Bluetooth-Auswahl')) syncNote('');
   if (s === 'verbunden') sync();
 });
 
@@ -185,11 +186,14 @@ lab.addEventListener('live', (e) => {
 
 $('#connect').addEventListener('click', async () => {
   if (lab.wantConnected || lab.connected) { lab.disconnect(); return; }
+  // Sichtbar machen, dass der Knopf reagiert hat. Bleibt der Text stehen und
+  // es kommt kein Auswahlfenster, hängt der Browser in der Bluetooth-Anfrage.
+  syncNote('Bluetooth-Auswahl wird geöffnet …');
   try { await lab.choose(); } catch (e) {
     // NotFoundError kommt auch, wenn das Auswahlfenster gar nicht aufgeht
     // (Bluetooth aus, Berechtigung fehlt/blockiert). Nur Abbrechen still lassen.
     const abgebrochen = e.name === 'NotFoundError' && /cancel/i.test(e.message);
-    if (!abgebrochen) syncNote(`Verbinden fehlgeschlagen: ${e.message}`);
+    syncNote(abgebrochen ? '' : `Verbinden fehlgeschlagen: ${e.name}: ${e.message}`);
     $('#status').dataset.state = 'getrennt'; $('#status').textContent = STATUS.getrennt;
   }
 });
@@ -288,5 +292,11 @@ async function start() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+
+  // Version unter Einstellungen > Über: Name des Offline-Caches (VERSION in sw.js)
+  try {
+    const v = (await caches.keys()).find((k) => k.startsWith('labor-'));
+    if (v) $('#version').textContent = v.replace('labor-', '');
+  } catch {}
 }
 start();
