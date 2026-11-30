@@ -180,8 +180,9 @@ lab.addEventListener('status', (e) => {
 lab.addEventListener('live', (e) => {
   state.live = e.detail;
   if (!state.demo) render();
-  // neuer 5-Minuten-Wert auf dem Feather: nachholen
-  if (state.boot != null && e.detail.nextSeq > state.seq) sync();
+  // neuer 5-Minuten-Wert auf dem Feather: nachholen. Noch nie abgeglichen
+  // (erster Versuch gescheitert): beim nächsten Live-Wert nochmals versuchen.
+  if (state.boot == null || e.detail.nextSeq > state.seq) sync();
 });
 
 $('#connect').addEventListener('click', async () => {

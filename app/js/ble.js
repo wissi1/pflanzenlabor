@@ -87,8 +87,12 @@ export class Labor extends EventTarget {
     this.chr.live.addEventListener('characteristicvaluechanged', (e) => this.onLive(e.target.value));
     await this.chr.live.startNotifications();
 
+    // Erst lesen, dann "verbunden" melden: Darauf startet der Abgleich mit
+    // einem Schreibzugriff, und Android erlaubt nur einen GATT-Vorgang
+    // gleichzeitig ("GATT operation already in progress").
+    const erster = await this.chr.live.readValue();
     this.emit('status', 'verbunden');
-    this.onLive(await this.chr.live.readValue());
+    this.onLive(erster);
   }
 
   disconnect() {
