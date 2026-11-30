@@ -186,7 +186,10 @@ lab.addEventListener('live', (e) => {
 $('#connect').addEventListener('click', async () => {
   if (lab.wantConnected || lab.connected) { lab.disconnect(); return; }
   try { await lab.choose(); } catch (e) {
-    if (e.name !== 'NotFoundError') syncNote(`Verbinden fehlgeschlagen: ${e.message}`);
+    // NotFoundError kommt auch, wenn das Auswahlfenster gar nicht aufgeht
+    // (Bluetooth aus, Berechtigung fehlt/blockiert). Nur Abbrechen still lassen.
+    const abgebrochen = e.name === 'NotFoundError' && /cancel/i.test(e.message);
+    if (!abgebrochen) syncNote(`Verbinden fehlgeschlagen: ${e.message}`);
     $('#status').dataset.state = 'getrennt'; $('#status').textContent = STATUS.getrennt;
   }
 });

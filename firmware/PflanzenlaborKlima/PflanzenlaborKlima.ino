@@ -292,6 +292,9 @@ void setup() {
   pinMode(LED_RED, OUTPUT);
   digitalWrite(LED_RED, LOW);                    // rote LED aus
   Serial.begin(115200);
+  // USB-Seriell kurz abwarten, sonst geht die Startzeile verloren
+  // (am Ladegerät ohne PC: nach 3 s geht es einfach weiter)
+  for (uint32_t t0 = millis(); !Serial && millis() - t0 < 3000; ) delay(10);
 
   Wire.begin();
   shtErkennen();
