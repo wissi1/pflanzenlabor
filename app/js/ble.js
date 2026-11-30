@@ -12,7 +12,10 @@ const val = (t, h) => ({
   hum: h === H_NONE ? null : h / 100,
 });
 
-export const bluetoothVerfuegbar = () => 'bluetooth' in navigator;
+// Samsung Internet hat navigator.bluetooth, öffnet aber nie ein Auswahlfenster
+// (requestDevice hängt ohne Fehler). Darum dort wie "kein Bluetooth" behandeln.
+export const bluetoothVerfuegbar = () =>
+  'bluetooth' in navigator && !/SamsungBrowser/i.test(navigator.userAgent);
 
 export class Labor extends EventTarget {
   constructor() {
