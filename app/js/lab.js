@@ -109,22 +109,29 @@ function aufbauen() {
         <div class="pot-main">
           <div class="big"><span data-f="p">–</span><small>%</small></div>
           <div class="pot-right">
-            <div class="meter"><i data-f="bar"></i><b style="left:${t.schwelle}%" title="Giess-Schwelle ${t.schwelle} %"></b></div>
+            <div class="meter"><i data-f="bar"></i><b style="left:${t.schwelle}%" title="Giessen unter ${t.schwelle} %"></b>${t.ziel != null ? `<b class="ziel" style="left:${t.ziel}%" title="Ziel ${t.ziel} %"></b>` : ''}</div>
             <p class="sub" data-f="sub">–</p>
           </div>
         </div>
+        ${t.sensor && t.nass < 300 ? `<p class="hint">Sensor in Luft und Wasser geeicht: Frisch gegossene Erde zeigt so nur etwa 20 %.
+          Auf der Seite Bauteile im Topf eichen.</p>` : ''}
         <div class="row">
-          ${t.pumpe ? `<button class="btn" data-act="giessen" ${t.mls ? '' : 'disabled'}>Jetzt giessen${t.mls ? ` (${t.ml} ml)` : ''}</button>` : ''}
+          ${t.pumpe ? `<button class="btn" data-act="schluck" ${t.mls ? '' : 'disabled'}>Ein Schluck${t.mls ? ` (${t.ml} ml)` : ''}</button>` : ''}
+          ${t.pumpe && t.sensor ? `<button class="btn" data-act="ziel" data-f="ziel-btn" ${t.mls ? '' : 'disabled'}>Bis zum Ziel giessen</button>` : ''}
           <button class="btn" data-act="edit">${L.offen.has(i) ? 'Schliessen' : 'Einstellen'}</button>
         </div>
         <form class="pot-form form" ${L.offen.has(i) ? '' : 'hidden'}>
           <label class="check"><input type="checkbox" name="auto" ${t.auto ? 'checked' : ''} ${kannAuto ? '' : 'disabled'}> Im Livebetrieb automatisch giessen</label>
           ${warum ? `<p class="muted">${warum}</p>` : ''}
-          <label>Giessen unter <input type="number" name="schwelle" min="5" max="90" value="${t.schwelle}"> %</label>
-          <label>Menge <input type="number" name="ml" min="1" max="500" value="${t.ml}"> ml</label>
-          <label>Pause danach <input type="number" name="pause" min="2" max="240" value="${t.pause}"> Stunden</label>
+          <p class="muted">Unter der Schwelle beginnt ein Giessgang: ein Schluck, einwirken lassen, nachmessen,
+            bis das Ziel erreicht ist oder die Tagesmenge aufgebraucht. 0 % = trocken, 100 % = frisch gegossen.</p>
+          <label>Giessen unter <input type="number" name="schwelle" min="0" max="95" value="${t.schwelle}"> %</label>
+          <label>bis <input type="number" name="ziel" min="5" max="100" value="${t.ziel}"> %</label>
+          <label>Schluck <input type="number" name="ml" min="1" max="200" value="${t.ml}"> ml</label>
+          <label>Einwirken <input type="number" name="einwirken" min="2" max="240" value="${t.einwirken}"> min</label>
+          <label>Höchstens <input type="number" name="maxtag" min="10" max="2550" step="10" value="${t.maxtag}"> ml pro Tag</label>
           <label>Name <input type="text" name="name" maxlength="15" value="${esc(name(t))}" class="wide"></label>
-          <p class="muted">${t.mls ? `Pumpe schafft ${(t.mls / 100).toFixed(2)} ml pro Sekunde: ${t.ml} ml dauern ${Math.min(60, Math.round((t.ml * 100) / t.mls))} s (höchstens 60 s).` : ''}</p>
+          <p class="muted">${t.mls ? `Pumpe schafft ${(t.mls / 100).toFixed(2)} ml pro Sekunde: ${t.ml} ml dauern ${Math.round((t.ml * 100) / t.mls)} s. Höchstens 60 s pro Schluck, also höchstens ${Math.floor(0.6 * t.mls)} ml.` : ''}</p>
           <div class="row"><button class="btn primary" type="submit">Speichern</button></div>
         </form>
       </article>`);
@@ -172,7 +179,7 @@ function aktualisieren() {
     : s.sperre ? `Ein, aber gesperrt: ${s.sperre}.`
     : s.warte ? `Ein, wartet: ${s.warte}.`
     : !autos.length ? 'Ein, aber bei keinem Topf ist die Automatik eingeschaltet.'
-    : `Ein. Giesst ${autos.join(', ')} zwischen ${c.von} und ${c.bis} Uhr, sobald der Topf unter seine Schwelle fällt.`;
+    : `Ein. Giesst ${autos.join(', ')} zwischen ${c.von} und ${c.bis} Uhr: Fällt ein Topf unter seine Schwelle, giesst er in Schlucken bis zum Ziel.`;
 
   // Warnung oder Sperre
   const meldung = [s.sperre && `Livebetrieb gesperrt: ${s.sperre}.`, s.warnung && `${s.warnung.replace(/_/g, ' ')}.`].filter(Boolean).join(' ');
@@ -185,6 +192,7 @@ function aktualisieren() {
     const chip = k.querySelector('[data-f="chip"]');
     const laeuft = s.pumpe.nr === i + 1;
     const [art, text] = laeuft ? ['run', 'Pumpe läuft']
+      : b.gang ? ['run', `Giessgang, ${b.schluck}. Schluck`]
       : t.sensor && b.sig === 2 ? ['warn', 'Sensor: kein Signal']
       : t.auto && s.live && s.sperre ? ['warn', 'Automatik gesperrt']
       : t.auto && s.live ? ['ok', 'Automatik aktiv']
@@ -198,9 +206,13 @@ function aktualisieren() {
     const teile = [];
     if (t.sensor) teile.push(b.sig === 2 ? 'Stecker an ' + BODEN_PIN[i] + ' prüfen' : `${b.mv} mV`);
     else teile.push('ohne Bodensensor');
-    if (t.pumpe) teile.push(`giesst unter ${t.schwelle} %`, `zuletzt ${zeitKurz(b.letzt)}`);
-    else teile.push('ohne Pumpe');
+    if (t.pumpe) {
+      if (b.gang && !laeuft && b.naechst > 0) teile.push(`nächster Schluck in ${Math.ceil(b.naechst / 60)} min`);
+      teile.push(`giesst unter ${t.schwelle} % bis ${t.ziel} %`, `heute ${b.heute ?? 0} von ${t.maxtag} ml`, `zuletzt ${zeitKurz(b.letzt)}`);
+    } else teile.push('ohne Pumpe');
     setzen(k, 'sub', teile.join(' · '));
+    const zb = k.querySelector('[data-f="ziel-btn"]');
+    if (zb) zb.textContent = b.gang ? 'Giessgang beenden' : 'Bis zum Ziel giessen';
   }
 
   // Tank und Leck
@@ -232,7 +244,7 @@ function aktualisieren() {
     const t = c.topf[i];
     if (!t.sensor) teil(`b${i}`, 'off', b.offen ? 'nicht verwendet' : `nicht verwendet, aber am Eingang liegt ein Signal (${b.mv} mV)`, 0);
     else if (b.sig === 2) teil(`b${i}`, 'warn', 'kein Signal: Stecker prüfen', 1);
-    else teil(`b${i}`, 'ok', `${b.mv} mV = ${b.p < 0 ? '?' : b.p} % (Luft ${t.trocken}, Wasser ${t.nass} mV)`, 1);
+    else teil(`b${i}`, t.nass < 300 ? 'warn' : 'ok', `${b.mv} mV = ${b.p < 0 ? '?' : b.p} % (trocken ${t.trocken}, gegossen ${t.nass} mV${t.nass < 300 ? ', in Luft/Wasser geeicht' : ''})`, 1);
   });
   teil('leck', !s.leck.an ? 'off' : s.leck.nass ? 'bad' : 'ok', !s.leck.an ? 'nicht verwendet' : `${s.leck.mv} mV, ${s.leck.nass ? 'NASS' : 'trocken'}`, s.leck.an);
   teil('tank', !s.tank.an ? 'off' : s.tank.wasser ? 'ok' : 'warn', !s.tank.an ? 'nicht verwendet' : s.tank.wasser ? 'Wasser da' : 'kein Wasser am Sensor', s.tank.an);
@@ -248,7 +260,10 @@ function aktualisieren() {
   const ei = Number($('#ei-nr').value) - 1;
   if (s.boden[ei]) {
     $('#ei-mv').textContent = s.boden[ei].mv;
-    $('#ei-info').textContent = `gespeichert: Luft ${c.topf[ei].trocken} mV, Wasser ${c.topf[ei].nass} mV`;
+    const t = c.topf[ei];
+    $('#ei-info').textContent = `gespeichert: trocken ${t.trocken} mV, frisch gegossen ${t.nass} mV`;
+    if (document.activeElement !== $('#ei-tmv')) $('#ei-tmv').value = t.trocken;
+    if (document.activeElement !== $('#ei-nmv')) $('#ei-nmv').value = t.nass;
   }
   $('#fw-info').textContent = `Firmware ${s.fw}, läuft seit ${dauer(s.laufzeit)}`;
   pumpenBalken();
@@ -307,8 +322,11 @@ function bedienung() {
     if (b.dataset.act === 'edit') {
       L.offen.has(i) ? L.offen.delete(i) : L.offen.add(i);
       aufbauen(); aktualisieren();
-    } else if (b.dataset.act === 'giessen') {
-      await senden(`giessen ${i + 1}`, `${name(L.cfg.topf[i])} wird gegossen`);
+    } else if (b.dataset.act === 'schluck') {
+      await senden(`giessen ${i + 1}`, `Ein Schluck für ${name(L.cfg.topf[i])}`);
+    } else if (b.dataset.act === 'ziel') {
+      if (L.status?.boden[i]?.gang) await stopp();
+      else await senden(`giessen ${i + 1} ziel`, `Giessgang für ${name(L.cfg.topf[i])} gestartet`);
     }
   });
   $('#toepfe').addEventListener('submit', async (e) => {
@@ -317,7 +335,8 @@ function bedienung() {
     const el = f.elements;
     const nameNeu = el.name.value.trim().replace(/[\s"\\=]+/g, '_').slice(0, 15) || `Topf_${i + 1}`;
     // zwei kurze Befehle: eine Zeile darf höchstens 119 Zeichen lang sein
-    const r = await senden(`topf ${i + 1} schwelle=${el.schwelle.value} ml=${el.ml.value} pause=${el.pause.value}${el.auto.disabled ? '' : ` auto=${el.auto.checked ? 1 : 0}`}`);
+    if (Number(el.ziel.value) <= Number(el.schwelle.value)) { melden('Das Ziel muss über der Schwelle liegen', true); return; }
+    const r = await senden(`topf ${i + 1} schwelle=${el.schwelle.value} ziel=${el.ziel.value} ml=${el.ml.value} einwirken=${el.einwirken.value} maxtag=${el.maxtag.value}${el.auto.disabled ? '' : ` auto=${el.auto.checked ? 1 : 0}`}`);
     if (!r) return;
     L.offen.delete(i);
     await senden(`topf ${i + 1} name=${nameNeu}`, 'Gespeichert');
@@ -358,9 +377,14 @@ function bedienung() {
     $(`#ei-${was}`).addEventListener('click', async () => {
       const nr = $('#ei-nr').value;
       const r = await senden(`eichen ${nr} ${was}`);
-      if (r) melden(`${was === 'trocken' ? 'Luft' : 'Wasser'}-Wert gespeichert: ${r.topf[nr - 1][was]} mV`);
+      if (r) melden(`${was === 'trocken' ? 'Trocken' : 'Frisch gegossen'}: ${r.topf[nr - 1][was]} mV gespeichert`);
     });
   }
+  $('#ei-speichern').addEventListener('click', () => {
+    const tr = Number($('#ei-tmv').value), na = Number($('#ei-nmv').value);
+    if (!(tr - na >= 100)) { melden('Trocken muss mindestens 100 mV über «frisch gegossen» liegen', true); return; }
+    senden(`topf ${$('#ei-nr').value} trocken=${tr} nass=${na}`, 'Eichung gespeichert');
+  });
 
   // Giessfenster, Uhr, Diagnose
   $('#gf-speichern').addEventListener('click', () => senden(`set von=${$('#gf-von').value} bis=${$('#gf-bis').value}`, 'Giessfenster gespeichert'));

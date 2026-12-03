@@ -82,20 +82,33 @@ Reihenfolge beim ersten Mal, alles in der App:
    ohne Stecker meldet «kein Signal».
 2. **Pumpe testen**: 10 Sekunden in den Messbecher pumpen, Menge eintragen, *Als Pumpleistung speichern*.
    Ohne gemessene Leistung giesst der Feather mit dieser Pumpe nicht.
-3. **Bodensensor eichen**: Luft-Wert und Wasser-Wert übernehmen.
-4. **Bewässerung**: Pro Topf *Einstellen*: Schwelle in %, Menge in ml, Pause in Stunden, Automatik ein.
-   *Jetzt giessen* gibt einmal die eingestellte Menge.
+3. **Bodensensor im Topf eichen**: einmal trocken (kurz bevor die Pflanze Wasser braucht), einmal eine Stunde
+   nach kräftigem Giessen. Nicht in Luft und Wasser: So geeicht zeigt der Sensor auch in frisch gegossener
+   Erde nur etwa 20 % (Giesstest in `Messwerte.md`). Die Werte lassen sich auch direkt in mV eintragen.
+4. **Bewässerung**: Pro Topf *Einstellen*: giessen unter (Schwelle) und bis (Ziel) in %, Schluck in ml,
+   Einwirkzeit in Minuten, Höchstmenge pro Tag, Automatik ein.
+   *Ein Schluck* gibt einmal die Schluckmenge, *Bis zum Ziel giessen* startet sofort einen Giessgang.
 5. **Livebetrieb** einschalten. Ab dann giesst der Feather selbständig, auch ohne App.
+
+Ein **Giessgang** läuft so: einen Schluck pumpen, einwirken lassen, nachmessen und wiederholen, bis das Ziel
+erreicht ist oder die Tagesmenge aufgebraucht. Der Sensor reagiert langsam und nur dort, wo er steckt; deshalb
+gibt es Schlucke mit Einwirkzeit statt «pumpen, bis der Sensor nass meldet».
+
+Voreinstellung für Topf 1 (Kokostopf aus dem Giesstest): trocken 2150 mV, frisch gegossen 1800 mV,
+giessen unter 30 % bis 80 %, Schluck 40 ml (51 s bei 0,78 ml/s), 20 Minuten einwirken, höchstens 300 ml pro Tag.
+Für einen anderen Topf: Schluck etwa 5 % des Topfvolumens, Tagesmenge etwa ein Viertel davon.
 
 Was der Feather im Livebetrieb beachtet:
 
-- nur im Giessfenster (Standard 10 bis 17 Uhr, Schweizer Zeit mit Sommerzeit), nie zwei Pumpen gleichzeitig
-- erst wenn drei Messungen in Folge unter der Schwelle liegen, und frühestens nach der Pause
-- höchstens 60 Sekunden am Stück
+- nur im Giessfenster (Standard 10 bis 17 Uhr, Schweizer Zeit mit Sommerzeit), nie zwei Pumpen gleichzeitig.
+  Ein Giessgang, den du von Hand startest, läuft auch ausserhalb des Fensters.
+- erst wenn drei Messungen in Folge unter der Schwelle liegen
+- höchstens 60 Sekunden am Stück, höchstens die Tagesmenge pro Topf
+- nach *Stopp* startet die Automatik eine Stunde lang keinen neuen Giessgang
 - Lecksensor nass: Pumpe stoppt, Livebetrieb bleibt gesperrt, bis du in der App freigibst
 - Tanksensor eingeschaltet und Tank leer: es wird nicht gegossen
-- steigt die Feuchte nach zwei Giessungen nicht, schaltet er die Automatik für diesen Topf aus
-  (Schlauch nicht im Topf oder Sensor nicht in der Erde)
+- steigt die Feuchte nach drei Schlucken gar nicht, oder heben zwei Giessgänge in Folge sie um weniger als
+  5 Prozentpunkte, schaltet er die Automatik für diesen Topf aus (Schlauch nicht im Topf, Sensor nicht in der Erde)
 - hängt das Programm, startet ein Watchdog den Feather nach 8 Sekunden neu, die Pumpe steht dann
 
 Einstellungen und Giessprotokoll liegen im Flash des Feathers und überleben einen Stromausfall.

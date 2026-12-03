@@ -2,9 +2,15 @@
   Pflanzenlabor – Firmware für den Adafruit Feather nRF52840 Sense
   ---------------------------------------------------------------------
   Klima (eingebauter SHT-Sensor), 5 Bodensensoren, Leck- und Tanksensor,
-  Uhr DS3231 und 4 Schlauchpumpen. Livebetrieb: giesst selbständig,
-  wenn ein Topf unter seine Schwelle fällt (nur im Giessfenster, nie bei
-  Leck, nie zwei Pumpen gleichzeitig, höchstens 60 s am Stück).
+  Uhr DS3231 und 4 Schlauchpumpen. Livebetrieb: Fällt ein Topf unter seine
+  Schwelle, beginnt ein Giessgang: einen Schluck pumpen, einwirken lassen,
+  nachmessen, bis die Zielfeuchte erreicht ist oder die Tagesmenge aufgebraucht.
+  Nur im Giessfenster, nie bei Leck, nie zwei Pumpen gleichzeitig,
+  höchstens 60 s am Stück.
+
+  Bodenfeuchte in %: 0 = "trocken", 100 = "frisch gegossen", beides im Topf
+  geeicht (Messwerte.md: in Luft/Wasser geeicht zeigt der Sensor auch in
+  frisch gegossener Kokoserde nur 20 %).
 
   Board:      "Adafruit Feather Bluefruit Sense" (Boardpaket "Adafruit nRF52")
   Bibliothek: keine zusätzliche nötig (Wire, Bluefruit, LittleFS sind im Boardpaket)
@@ -45,8 +51,10 @@
     - Pumpenimpulse kommen aus der PWM-Hardware. Hängt das Programm, startet
       der Watchdog den Feather nach 8 s neu, dabei hören die Impulse auf: Pumpe steht.
     - Leck nass: alle Pumpen stopp, Livebetrieb gesperrt, bis die App entsperrt.
-    - Steigt die Feuchte nach zwei automatischen Giessungen nicht, schaltet sich
-      die Automatik für diesen Topf aus (Schlauch nicht im Topf? Sensor draussen?).
+    - Steigt die Feuchte nach drei Schlucken gar nicht, oder bringen zwei
+      Giessgänge in Folge kaum etwas, schaltet sich die Automatik für diesen
+      Topf aus (Schlauch nicht im Topf? Sensor nicht in der Erde?).
+    - Höchstmenge pro Tag und Topf, auch beim Giessen von Hand bis zum Ziel.
 */
 
 #include <bluefruit.h>
@@ -66,8 +74,8 @@ const char*    FW_VERSION    = "2.0";
 
 const uint32_t MAX_PUMPEN_MS = 60000; // höchstens 60 s am Stück
 const uint8_t  BESTAETIGEN   = 3;     // so viele Messungen in Folge unter der Schwelle
-const uint32_t WIRKUNG_NACH_S = 1800; // 30 min nach dem Giessen prüfen, ob die Feuchte stieg
-const uint8_t  WIRKUNG_MIN   = 3;     // um so viele Prozentpunkte
+const uint8_t  WIRKUNG_MIN   = 5;     // ein Giessgang muss die Feuchte um so viele Prozentpunkte heben
+const uint32_t RUHE_NACH_STOPP_S = 3600; // nach "stopp" startet die Automatik 1 h lang keinen Giessgang
 
 // ---------- Anschlüsse ----------
 const uint8_t PUMPE[4]  = {5, 6, 9, 10};
@@ -109,13 +117,15 @@ struct Topf {
   uint8_t  sensor;      // 1 = Bodensensor angeschlossen
   uint8_t  pumpe;       // 1 = Pumpe angeschlossen (nur Topf 1–4)
   uint8_t  autom;       // 1 = im Livebetrieb automatisch giessen
-  uint8_t  schwelle;    // % : darunter wird gegossen
-  uint16_t trocken;     // mV in der Luft (Eichung)
-  uint16_t nass;        // mV im Wasser (Eichung)
-  uint16_t ml;          // Menge pro Giessen
+  uint8_t  schwelle;    // % : darunter beginnt ein Giessgang
+  uint16_t trocken;     // mV im trockenen Topf (Eichung, = 0 %)
+  uint16_t nass;        // mV im frisch gegossenen Topf (Eichung, = 100 %)
+  uint16_t ml;          // Menge pro Schluck
   uint16_t mls;         // Pumpleistung ml/s x 100, 0 = noch nicht gemessen
-  uint8_t  pauseH;      // mindestens so viele Stunden zwischen zwei Giessungen
-  uint8_t  reserve[3];
+  uint8_t  einwirkMin;  // so lange nach jedem Schluck warten, dann nachmessen
+  uint8_t  ziel;        // % : bis hierhin wird gegossen
+  uint8_t  maxTag10;    // höchstens so viel pro Tag, in 10 ml
+  uint8_t  reserve;
 };
 
 struct Konfig {
@@ -133,7 +143,7 @@ struct Konfig {
 };
 
 const uint32_t KFG_MAGIC   = 0x4C41424F;   // "LABO"
-const uint8_t  KFG_VERSION = 1;
+const uint8_t  KFG_VERSION = 2;
 const char*    KFG_DATEI   = "/labor.cfg";
 const char*    LOG_DATEI   = "/giessen.log";
 const char*    SPERRE[]    = {"", "Leck gemeldet", "Leck beim Giessen"};
@@ -150,17 +160,21 @@ void kfgStandard() {
   kfg.live = 0; kfg.leck = 1; kfg.tank = 0;
   kfg.vonH = 10; kfg.bisH = 17; kfg.leckMv = 300;
   const char* namen[5]    = {"Granatapfel", "Ficus", "Portulacaria", "Kaffee", "Anzucht"};
-  const uint8_t schw[5]   = {35, 35, 20, 40, 45};
-  const uint8_t pause[5]  = {24, 24, 72, 24, 12};
+  const uint8_t schw[5]   = {30, 35, 20, 40, 45};
+  const uint8_t ziel[5]   = {80, 80, 60, 85, 80};
   for (int i = 0; i < 5; i++) {
     Topf& t = kfg.topf[i];
     strncpy(t.name, namen[i], sizeof t.name - 1);
     t.sensor = (i == 0);                  // bis jetzt ist nur Sensor 1 angeschlossen
     t.pumpe  = (i == 0);                  // und Pumpe 1
     t.autom  = 0;
-    t.schwelle = schw[i];
-    t.trocken = 2267; t.nass = 0;         // Eichung von Sensor 1 (Messwerte.md)
-    t.ml = 30; t.pauseH = pause[i];
+    t.schwelle = schw[i]; t.ziel = ziel[i];
+    // Sensor 1: Kokostopf aus dem Giesstest (Messwerte.md), trocken 2150, frisch gegossen 1800 mV.
+    // Die anderen: Luft/Wasser, bis sie im Topf geeicht sind.
+    t.trocken = (i == 0) ? 2150 : 2267;
+    t.nass    = (i == 0) ? 1800 : 0;
+    t.ml = 40;                            // 51 s bei 0,78 ml/s
+    t.einwirkMin = 20; t.maxTag10 = 30;   // 300 ml pro Tag
     t.mls = (i == 0) ? 78 : 0;            // Pumpe 1 gemessen: 0,78 ml/s (Messwerte.md), die anderen noch nicht
   }
 }
@@ -169,10 +183,19 @@ bool kfgLaden() {
   File f(InternalFS);
   if (!f.open(KFG_DATEI, FILE_O_READ)) return false;
   Konfig k;
-  bool ok = f.read(&k, sizeof k) == sizeof k && k.magic == KFG_MAGIC && k.version == KFG_VERSION;
+  bool ok = f.read(&k, sizeof k) == sizeof k && k.magic == KFG_MAGIC && (k.version == 1 || k.version == KFG_VERSION);
   f.close();
-  if (ok) kfg = k;
-  return ok;
+  if (!ok) return false;
+  if (k.version == 1) {                   // Version 1 hatte "Pause in Stunden" statt Giessgang
+    for (Topf& t : k.topf) {
+      t.einwirkMin = 20; t.ziel = min(100, t.schwelle + 40); t.maxTag10 = 30; t.reserve = 0;
+      if (t.ml < 10) t.ml = 40;
+    }
+    k.version = KFG_VERSION;
+    kfg = k; kfgSpeichern();
+  }
+  kfg = k;
+  return true;
 }
 
 void kfgSpeichern() {
@@ -257,10 +280,16 @@ struct Lauf {
 HardwarePWM* pwm = nullptr;
 const uint32_t PWM_TOKEN = 0x504D5550;   // "PUMP"
 
-// Wirkungskontrolle nach automatischem Giessen
-uint32_t pruefenAb[5];        // Unix-Zeit, 0 = nichts zu prüfen
-uint8_t  pruefenVorher[5];
-uint8_t  ohneWirkung[5];
+// Giessgang pro Topf: Schluck, einwirken, nachmessen, bis Ziel oder Tagesmenge
+enum GangArt : uint8_t { GANG_KEIN = 0, GANG_AUTO = 1, GANG_HAND = 2 };
+struct Gang {
+  uint8_t  art;
+  uint8_t  schlucke;          // so viele Schlucke in diesem Giessgang
+  uint8_t  pStart;            // Feuchte beim Start
+  uint32_t naechsterS;        // Laufzeit, ab der der nächste Schluck kommt
+} gang[4];
+uint8_t  ohneWirkung[4];      // Giessgänge in Folge, die die Feuchte kaum hoben
+uint32_t ruheBisS = 0;        // nach "stopp": bis hier keine neuen automatischen Giessgänge
 char     warnung[96] = "";
 
 bool statusFaellig = false;
@@ -638,19 +667,59 @@ bool imFenster(uint32_t utc) {
   return h >= kfg.vonH && h < kfg.bisH;
 }
 
-void wirkungPruefen(uint32_t jetzt) {
-  for (int i = 0; i < 4; i++) {
-    if (!pruefenAb[i] || jetzt < pruefenAb[i]) continue;
-    pruefenAb[i] = 0;
-    if (bodenP[i] == 255 || pruefenVorher[i] == 255) continue;
-    if (bodenP[i] >= pruefenVorher[i] + WIRKUNG_MIN) { ohneWirkung[i] = 0; continue; }
-    if (++ohneWirkung[i] >= 2) {
-      kfg.topf[i].autom = 0; kfgSpeichern();
-      ohneWirkung[i] = 0;
-      snprintf(warnung, sizeof warnung, "%s: Feuchte stieg nach dem Giessen nicht, Automatik aus", kfg.topf[i].name);
-      statusFaellig = true;
-    }
+uint32_t tagNr(uint32_t utc) { return ortszeit(utc) / 86400; }
+
+// Heute (Ortszeit) gegossene Menge, aus dem Protokoll. Ohne Uhrzeit: nur der laufende Giessgang.
+uint16_t mlHeute(int i, uint32_t jetzt) {
+  if (!jetzt) return gang[i].schlucke * kfg.topf[i].ml;
+  uint32_t tag = tagNr(jetzt), summe = 0;
+  for (int k = 0; k < giessLog.n; k++) {
+    const Eintrag& e = giessLog.e[(giessLog.pos + LOG_N - 1 - k) % LOG_N];
+    if (e.topf == i + 1 && e.zeit && tagNr(e.zeit) == tag) summe += e.ml;
   }
+  return summe > 65535 ? 65535 : summe;
+}
+
+void gangEnde(int i, const char* grund) {
+  Gang& g = gang[i];
+  if (!g.art) return;
+  const Topf& t = kfg.topf[i];
+  Serial.printf("Giessgang %s beendet: %s (%d Schlucke, %d %% -> %d %%)\n", t.name, grund, g.schlucke, g.pStart, bodenP[i]);
+  // Hat der ganze Giessgang die Feuchte kaum gehoben? Zweimal in Folge: Automatik aus.
+  if (g.schlucke && bodenP[i] != 255 && bodenP[i] < g.pStart + WIRKUNG_MIN) {
+    if (++ohneWirkung[i] >= 2 && t.autom) {
+      kfg.topf[i].autom = 0; kfgSpeichern();
+      snprintf(warnung, sizeof warnung, "%s: zwei Giessgänge ohne Wirkung, Automatik aus", t.name);
+    }
+  } else if (g.schlucke) {
+    ohneWirkung[i] = 0;
+  }
+  g = Gang{};
+  unterSchwelle[i] = 0;
+  statusFaellig = true;
+}
+
+// Liefert nullptr, wenn der Topf bereit ist, sonst den Grund.
+const char* topfBereit(int i) {
+  const Topf& t = kfg.topf[i];
+  if (i > 3 || !t.pumpe) return "keine Pumpe eingetragen";
+  if (!t.mls) return "Pumpleistung noch nicht gemessen";
+  if (!t.sensor) return "kein Bodensensor eingetragen";
+  if (bodenSig[i] != SIG_OK || bodenP[i] == 255) return "Bodensensor ohne Signal oder nicht geeicht";
+  if (t.ziel <= t.schwelle) return "Ziel muss über der Schwelle liegen";
+  return nullptr;
+}
+
+const char* gangStarten(int i, uint8_t art) {
+  const char* f = topfBereit(i);
+  if (f) return f;
+  if (bodenP[i] >= kfg.topf[i].ziel) return "Ziel ist schon erreicht";
+  if (mlHeute(i, jetztUnix()) + kfg.topf[i].ml > kfg.topf[i].maxTag10 * 10) return "Tagesmenge schon erreicht";
+  Gang& g = gang[i];
+  g.art = art; g.schlucke = 0; g.pStart = bodenP[i]; g.naechsterS = 0;
+  Serial.printf("Giessgang %s beginnt bei %d %%, Ziel %d %%\n", kfg.topf[i].name, bodenP[i], kfg.topf[i].ziel);
+  statusFaellig = true;
+  return nullptr;
 }
 
 void livebetrieb() {
@@ -658,30 +727,51 @@ void livebetrieb() {
   if (kfg.leck && leckNass && !kfg.sperre && !lauf.nr) {
     kfg.sperre = 1; kfgSpeichern(); statusFaellig = true;
   }
-  if (!kfg.live) return;
   uint32_t jetzt = jetztUnix();
-  if (jetzt) wirkungPruefen(jetzt);
-  if (kfg.sperre) { snprintf(warteGrund, sizeof warteGrund, "gesperrt: %s", SPERRE[kfg.sperre]); return; }
-  if (!jetzt) { snprintf(warteGrund, sizeof warteGrund, "Uhrzeit unbekannt"); return; }
-  if (lauf.nr) return;
-  if (!imFenster(jetzt)) { snprintf(warteGrund, sizeof warteGrund, "ausserhalb %d–%d Uhr", kfg.vonH, kfg.bisH); return; }
-  if (kfg.tank && !tankWasser) { snprintf(warteGrund, sizeof warteGrund, "Tank leer"); return; }
+  bool fenster = jetzt && imFenster(jetzt);
+  const char* hindernis = kfg.sperre ? SPERRE[kfg.sperre] : (kfg.tank && !tankWasser) ? "Tank leer" : nullptr;
 
   for (int i = 0; i < 4; i++) {
     const Topf& t = kfg.topf[i];
-    if (!t.autom || !t.sensor || !t.pumpe || !t.mls) continue;
-    if (bodenSig[i] != SIG_OK || bodenP[i] == 255) continue;
-    if (unterSchwelle[i] < BESTAETIGEN) continue;
-    uint32_t letzt = giessLog.letzt[i];
-    if (letzt > 1 && jetzt - letzt < (uint32_t)t.pauseH * 3600) continue;
-    if (pumpeStarten(i + 1, dosisMs(t), false, 1) == nullptr) {
-      pruefenAb[i] = jetzt + WIRKUNG_NACH_S;
-      pruefenVorher[i] = bodenP[i];
-      unterSchwelle[i] = 0;
-      Serial.printf("Giesse %s (%d %%)\n", t.name, bodenP[i]);
+    Gang& g = gang[i];
+
+    // Automatisch beginnen: im Livebetrieb, im Fenster, mehrmals unter der Schwelle
+    if (!g.art && kfg.live && t.autom && fenster && !hindernis && laufzeitS >= ruheBisS &&
+        unterSchwelle[i] >= BESTAETIGEN && !topfBereit(i) && mlHeute(i, jetzt) + t.ml <= t.maxTag10 * 10) {
+      gangStarten(i, GANG_AUTO);
     }
-    return;                                              // nie zwei auf einmal
+    if (!g.art) continue;
+
+    const char* f = topfBereit(i);
+    if (f) { gangEnde(i, f); continue; }
+    if (g.art == GANG_AUTO && (!kfg.live || !t.autom)) { gangEnde(i, "Automatik aus"); continue; }
+    if (bodenP[i] >= t.ziel) { gangEnde(i, "Ziel erreicht"); continue; }
+    if (hindernis || lauf.nr || laufzeitS < g.naechsterS) continue;
+    if (g.art == GANG_AUTO && !fenster) continue;            // von Hand gestartet: auch ausserhalb
+    if (mlHeute(i, jetzt) + t.ml > t.maxTag10 * 10) { gangEnde(i, "Tagesmenge erreicht"); continue; }
+    if (g.schlucke >= 3 && bodenP[i] <= g.pStart) {         // drei Schlucke, Sensor merkt nichts
+      gangEnde(i, "Feuchte steigt nicht");
+      kfg.topf[i].autom = 0; kfgSpeichern();
+      snprintf(warnung, sizeof warnung, "%s: Feuchte stieg nach 3 Schlucken nicht, Automatik aus. Schlauch und Sensor prüfen", t.name);
+      continue;
+    }
+    uint32_t ms = dosisMs(t);
+    if (pumpeStarten(i + 1, ms, false, g.art) == nullptr) {
+      g.schlucke++;
+      g.naechsterS = laufzeitS + ms / 1000 + 1 + (uint32_t)t.einwirkMin * 60;
+      Serial.printf("Giesse %s, Schluck %d (%d %%, Ziel %d %%)\n", t.name, g.schlucke, bodenP[i], t.ziel);
+    }
   }
+
+  if (!kfg.live) return;
+  if (hindernis) snprintf(warteGrund, sizeof warteGrund, "%s%s", kfg.sperre ? "gesperrt: " : "", hindernis);
+  else if (!jetzt) snprintf(warteGrund, sizeof warteGrund, "Uhrzeit unbekannt");
+  else if (laufzeitS < ruheBisS) snprintf(warteGrund, sizeof warteGrund, "nach Stopp noch %lu min Pause", (unsigned long)((ruheBisS - laufzeitS + 59) / 60));
+  else if (!fenster) snprintf(warteGrund, sizeof warteGrund, "ausserhalb %d–%d Uhr", kfg.vonH, kfg.bisH);
+}
+
+void alleGaengeBeenden(const char* grund) {
+  for (int i = 0; i < 4; i++) gangEnde(i, grund);
 }
 
 // =====================================================================
@@ -743,8 +833,14 @@ void statusJson(int32_t id) {
   A(",\"fenster\":%d", jetzt ? imFenster(jetzt) : 0);
   A(",\"boden\":[");
   for (int i = 0; i < 5; i++) {
-    A("%s{\"mv\":%u,\"p\":%d,\"sig\":%d,\"offen\":%d,\"letzt\":%lu}", i ? "," : "", bodenMv[i],
+    A("%s{\"mv\":%u,\"p\":%d,\"sig\":%d,\"offen\":%d,\"letzt\":%lu", i ? "," : "", bodenMv[i],
       bodenP[i] == 255 ? -1 : bodenP[i], bodenSig[i], bodenOffen[i], (unsigned long)(i < 4 ? giessLog.letzt[i] : 0));
+    if (i < 4) {
+      const Gang& g = gang[i];
+      A(",\"gang\":%d,\"schluck\":%d,\"naechst\":%lu,\"heute\":%u", g.art, g.schlucke,
+        (unsigned long)(g.art && g.naechsterS > laufzeitS ? g.naechsterS - laufzeitS : 0), mlHeute(i, jetzt));
+    }
+    A("}");
   }
   A("],\"leck\":{\"an\":%d,\"mv\":%u,\"nass\":%d}", kfg.leck, leckMv, leckNass);
   A(",\"tank\":{\"an\":%d,\"wasser\":%d}", kfg.tank, tankWasser);
@@ -764,9 +860,10 @@ void kfgJson(int32_t id) {
     kfg.live, kfg.leck, kfg.tank, kfg.vonH, kfg.bisH, kfg.leckMv);
   for (int i = 0; i < 5; i++) {
     const Topf& t = kfg.topf[i];
-    A("%s{\"name\":\"%s\",\"sensor\":%d,\"pumpe\":%d,\"auto\":%d,\"schwelle\":%d,\"trocken\":%u,"
-      "\"nass\":%u,\"ml\":%u,\"mls\":%u,\"pause\":%d}",
-      i ? "," : "", t.name, t.sensor, t.pumpe, t.autom, t.schwelle, t.trocken, t.nass, t.ml, t.mls, t.pauseH);
+    A("%s{\"name\":\"%s\",\"sensor\":%d,\"pumpe\":%d,\"auto\":%d,\"schwelle\":%d,\"ziel\":%d,\"trocken\":%u,"
+      "\"nass\":%u,\"ml\":%u,\"mls\":%u,\"einwirken\":%d,\"maxtag\":%d}",
+      i ? "," : "", t.name, t.sensor, t.pumpe, t.autom, t.schwelle, t.ziel, t.trocken, t.nass, t.ml, t.mls,
+      t.einwirkMin, t.maxTag10 * 10);
   }
   A("]}");
 }
@@ -819,14 +916,17 @@ void hilfe() {
   Serial.println("Pflanzenlabor, Befehle (Antwort als JSON):");
   Serial.println("  status | cfg | log | messen | scan");
   Serial.println("  pumpe 1 10 [rueck]          Test: Pumpe 1 zehn Sekunden (höchstens 60)");
-  Serial.println("  giessen 1                   Topf 1 jetzt mit seiner Menge giessen");
+  Serial.println("  giessen 1                   Topf 1: ein Schluck");
+  Serial.println("  giessen 1 ziel              Topf 1: Giessgang bis zur Zielfeuchte");
   Serial.println("  stopp                       alle Pumpen sofort stoppen");
   Serial.println("  live 1 | live 0             automatisch giessen an/aus");
   Serial.println("  entsperren                  Sperre nach Leck aufheben");
   Serial.println("  zeit 1765000000             Uhr stellen (Unix-Zeit, UTC)");
-  Serial.println("  eichen 1 trocken|nass       aktuellen Wert als Luft-/Wasserwert");
-  Serial.println("  topf 1 sensor=1 pumpe=1 auto=1 schwelle=35 ml=30 mls=85 pause=24 name=Granatapfel");
-  Serial.println("       trocken=2267 nass=0    (mls = ml pro Sekunde x 100)");
+  Serial.println("  eichen 1 trocken|nass       aktuellen Wert als trocken / frisch gegossen");
+  Serial.println("  topf 1 sensor=1 pumpe=1 auto=1 schwelle=30 ziel=80 ml=40 einwirken=20 maxtag=300");
+  Serial.println("       mls=78 trocken=2150 nass=1800 name=Granatapfel");
+  Serial.println("       (ml = pro Schluck, einwirken in min, maxtag in ml, mls = ml pro Sekunde x 100,");
+  Serial.println("        trocken/nass = mV im trockenen und im frisch gegossenen Topf)");
   Serial.println("  set leck=1 tank=0 von=10 bis=17 leckmv=300");
   Serial.println("  werkseinstellung");
   Serial.println();
@@ -857,12 +957,14 @@ const char* topfSetzen(Topf& t, int nr, const char* k, const char* v) {
   else if (!strcmp(k, "sensor"))   t.sensor = x ? 1 : 0;
   else if (!strcmp(k, "pumpe"))    { if (nr == 5 && x) return "Topf 5 hat keine Pumpe"; t.pumpe = x ? 1 : 0; }
   else if (!strcmp(k, "auto"))     { if (nr == 5 && x) return "Topf 5 hat keine Pumpe"; t.autom = x ? 1 : 0; }
-  else if (!strcmp(k, "schwelle")) t.schwelle = constrain(x, 5, 90);
+  else if (!strcmp(k, "schwelle")) t.schwelle = constrain(x, 0, 95);
+  else if (!strcmp(k, "ziel"))     t.ziel = constrain(x, 5, 100);
+  else if (!strcmp(k, "einwirken")) t.einwirkMin = constrain(x, 2, 240);
+  else if (!strcmp(k, "maxtag"))   t.maxTag10 = constrain((x + 5) / 10, 1, 255);
   else if (!strcmp(k, "trocken"))  t.trocken = constrain(x, 0, 3600);
   else if (!strcmp(k, "nass"))     t.nass = constrain(x, 0, 3600);
-  else if (!strcmp(k, "ml"))       t.ml = constrain(x, 1, 500);
+  else if (!strcmp(k, "ml"))       t.ml = constrain(x, 1, 200);
   else if (!strcmp(k, "mls"))      t.mls = constrain(x, 0, 2000);
-  else if (!strcmp(k, "pause"))    t.pauseH = constrain(x, 2, 240);
   else return "unbekannter Wert";
   return nullptr;
 }
@@ -898,7 +1000,7 @@ void befehl(char* z, Quelle q) {
   while (ende > z && (ende[-1] == ' ' || ende[-1] == '\r' || ende[-1] == '\n')) *--ende = 0;
   if (!*z) return;
 
-  char wort[16];
+  char wort[24];
   size_t n = 0;
   while (z[n] && z[n] != ' ' && n < sizeof wort - 1) { wort[n] = tolower(z[n]); n++; }
   wort[n] = 0;
@@ -911,7 +1013,12 @@ void befehl(char* z, Quelle q) {
   else if (!strcmp(wort, "log")) logJson(id);
   else if (!strcmp(wort, "scan")) scanJson(id);
   else if (!strcmp(wort, "messen")) { messenAlles(); statusJson(id); }
-  else if (!strcmp(wort, "stopp")) { pumpeStoppen(1); erledigt(id); }
+  else if (!strcmp(wort, "stopp")) {
+    pumpeStoppen(1);
+    alleGaengeBeenden("gestoppt");
+    ruheBisS = laufzeitS + RUHE_NACH_STOPP_S;
+    erledigt(id);
+  }
   else if (!strcmp(wort, "pumpe")) {
     int nr = 0, sek = 0; char r[8] = "";
     if (sscanf(rest, "%d %d %7s", &nr, &sek, r) < 2) fehler(id, "Format: pumpe 1 10 [rueck]");
@@ -920,7 +1027,18 @@ void befehl(char* z, Quelle q) {
       if (f) fehler(id, f); else erledigt(id);
     }
   }
-  else if (!strcmp(wort, "giessen")) {
+  else if (!strcmp(wort, "giessen") && strstr(rest, "ziel")) {   // "giessen 1 ziel": Giessgang bis zum Ziel
+    int nr = atoi(rest);
+    if (nr < 1 || nr > 4) fehler(id, "Topf 1 bis 4");
+    else if (kfg.sperre) fehler(id, SPERRE[kfg.sperre]);
+    else if (kfg.tank && (tankMessen(), !tankWasser)) fehler(id, "Tank leer");
+    else {
+      const char* f = gangStarten(nr - 1, GANG_HAND);
+      if (f) fehler(id, f);
+      else { livebetrieb(); erledigt(id); }               // erster Schluck sofort
+    }
+  }
+  else if (!strcmp(wort, "giessen")) {                    // "giessen 1": ein Schluck
     int nr = atoi(rest);
     if (nr < 1 || nr > 4) fehler(id, "Topf 1 bis 4");
     else if (!kfg.topf[nr - 1].mls) fehler(id, "Pumpleistung noch nicht gemessen");
@@ -971,6 +1089,7 @@ void befehl(char* z, Quelle q) {
     else {
       Topf neu = kfg.topf[nr - 1];
       const char* f = paare(p + 1, &neu, nr);
+      if (!f && nr <= 4 && neu.ziel <= neu.schwelle) f = "Ziel muss über der Schwelle liegen";
       if (f) fehler(id, f);
       else { kfg.topf[nr - 1] = neu; kfgSpeichern(); bodenMessen(); kfgJson(id); }
     }
@@ -983,7 +1102,7 @@ void befehl(char* z, Quelle q) {
     else { kfgSpeichern(); kfgJson(id); }
   }
   else if (!strcmp(wort, "werkseinstellung")) {
-    pumpeStoppen(1); kfgStandard(); kfgSpeichern(); kfgJson(id);
+    pumpeStoppen(1); alleGaengeBeenden("Werkseinstellung"); kfgStandard(); kfgSpeichern(); kfgJson(id);
   }
   else fehler(id, "unbekannter Befehl");
   zeileSenden(q);

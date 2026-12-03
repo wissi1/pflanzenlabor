@@ -201,16 +201,25 @@
         </article>
 
         <article class="card pad form">
-          <h3>Bodensensor eichen</h3>
-          <p class="muted">Fühler trocken abwischen und in die Luft halten, dann den Luft-Wert übernehmen.
-            Danach bis zur Linie ins Wasserglas, Wasser-Wert übernehmen.</p>
+          <h3>Bodensensor im Topf eichen</h3>
+          <p class="muted">0 % heisst «trocken, jetzt wäre Giessen recht», 100 % heisst «frisch und kräftig gegossen».
+            Darum im Topf eichen, nicht in Luft und Wasser: So geeicht zeigt der Sensor auch in frisch gegossener Kokoserde nur etwa 20 %.</p>
+          <p class="muted">Trocken: kurz bevor die Pflanze Wasser braucht. Gegossen: kräftig giessen, eine Stunde warten.
+            Substrat rund um den Fühler leicht andrücken.</p>
           <div class="row">
             <label>Sensor <select id="ei-nr"></select></label>
             <span class="eich-wert"><b id="ei-mv">–</b> mV jetzt</span>
           </div>
           <div class="row">
-            <button class="btn" id="ei-trocken">Luft-Wert übernehmen</button>
-            <button class="btn" id="ei-nass">Wasser-Wert übernehmen</button>
+            <button class="btn" id="ei-trocken">Jetzt = trocken</button>
+            <button class="btn" id="ei-nass">Jetzt = frisch gegossen</button>
+          </div>
+          <div class="row">
+            <label>trocken <input type="number" id="ei-tmv" min="0" max="3600"> mV</label>
+            <label>gegossen <input type="number" id="ei-nmv" min="0" max="3600"> mV</label>
+            <button class="btn" id="ei-speichern">Speichern</button>
+          </div>
+          <div class="row">
             <span class="muted" id="ei-info"></span>
           </div>
         </article>

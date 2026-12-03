@@ -237,3 +237,6 @@ code { font-size: 13px; background: var(--bg); padding: 1px 5px; border-radius: 
 }
 
 [hidden] { display: none !important; }
+
+.meter b.ziel { background: var(--ok); }
+.hint { margin: 0 0 10px; font-size: 13px; color: var(--warn); }

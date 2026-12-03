@@ -1,5 +1,5 @@
 // Offline-Cache: App startet auch ohne Internet. Bei Änderungen VERSION erhöhen.
-const VERSION = 'labor-0.2.0';
+const VERSION = 'labor-0.2.1';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/ble.js', 'js/store.js', 'js/chart.js', 'js/demo.js', 'js/lab.js', 'js/sim.js',
