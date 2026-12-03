@@ -49,7 +49,8 @@ Pin legen (frei: A7, Pin «AREF»).
 
 - Pumpe 1: 7,8 ml in 10 s mit gefüllten Schläuchen, also 0,78 ml/s (etwa 47 ml/min).
   Für 40 ml (Granatapfel) braucht sie rund 51 s, das liegt unter der Grenze von 60 s pro Lauf.
-  Einmal gemessen. Im fertigen Aufbau (Förderhöhe, Schlauchlänge, Tropfer) nochmals prüfen.
+  Kontrolle: 12,8 s (10 ml ÷ 0,78, Stopp per Enter) ergaben genau 10,0 ml. Laufzeit = ml ÷ 0,78.
+  Im fertigen Aufbau (Förderhöhe, Schlauchlänge, Tropfer) nochmals prüfen.
 - Ohne Impulse stehen die Pumpen still, auch mit eingestecktem Netzteil.
 - Solange der Feather am PC hängt: 5 V vom Netzteil nur an die Pumpen, nicht an den USB-Pin des Feathers.
   GND von Netzteil und Feather verbinden.
