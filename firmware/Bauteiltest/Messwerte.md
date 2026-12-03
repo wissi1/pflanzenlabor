@@ -22,6 +22,32 @@ Spannungen in mV, Mittel aus 16 Messungen pro Wert (12 Bit, Bereich 0–3,6 V).
 - Nach dem Herausnehmen bleibt der Wert tief, solange der Fühler nass ist. Erst trocken abwischen, dann messen.
 - Offene Eingänge (Sensor nicht angeschlossen) zeigen zufällig 100–600 mV.
 
+#### Giesstest im Kokostopf (Boden 1)
+
+Trockene Kokosfaser in einem grösseren Topf, Sensor am Rand. Gegossen mit Pumpe 1 (0,78 ml/s),
+der Schlauch nahe beim Sensor. «Luft → Wasser» rechnet so: (2267 − Wert) ÷ 2267.
+
+| Zustand | Boden 1 | Luft → Wasser |
+|---|---:|---:|
+| trocken | 2152 | 5 % |
+| 60 ml gepumpt | 2118 | 7 % |
+| 160 ml | 2038 | 10 % |
+| 160 ml, nach einigen Minuten Pause | 2023 | 11 % |
+| 220 ml | 2020 | 11 % |
+| 280 ml | 2000 | 12 % |
+| 340 ml | 1989 | 12 % |
+| 400 ml | 1975 | 13 % |
+| danach von Hand kräftig gegossen | ≈ 1815 | 20 % |
+
+- Der Sensor reagiert langsam und nur dort, wo er steckt: −177 mV für 400 ml, etwa 10–20 mV pro 60 ml.
+  Der Wert ändert sich vor allem während des Pumpens. Ein Teil des Wassers kommt erst Minuten später beim Fühler an.
+- Auch frisch gegossen zeigt er in Kokos nur etwa 20 %. Nutzbarer Bereich in diesem Topf:
+  rund 1800 mV (frisch gegossen) bis 2150 mV (trocken).
+- Für die Giessregeln: nie «pumpen, bis der Sensor nass meldet», sonst ist der Topf längst überwässert.
+  Feste Mengen geben und frühestens nach einigen Stunden wieder messen.
+- Die Schwelle «jetzt giessen» erst festlegen, wenn man über einige Tage verfolgt hat, wie der Topf austrocknet.
+- Substrat rund um den Sensor leicht andrücken: Luftspalten an der Platte drücken den Wert nach oben.
+
 ### Lecksensor (A5, Plus an SCK)
 
 | Zustand | mV |
@@ -60,3 +86,5 @@ Pin legen (frei: A7, Pin «AREF»).
 
 - `scan`: `0x68` (Uhr) und `0x57` (Speicher AT24C32) gefunden.
 - Beim ersten Lesen ungültig (2000-01-01). Auf die PC-Zeit gestellt, läuft sekundengenau.
+- Am Abend wieder «ungültig» (Statusbit «Oszillator war gestoppt»), obwohl die Zeit noch sekundengenau stimmte.
+  Das kommt vor, wenn das Modul kurz ohne Strom war und keine volle Knopfzelle drin ist. Knopfzelle prüfen.
