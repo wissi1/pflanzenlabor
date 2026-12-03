@@ -34,6 +34,19 @@ Wichtig: Der Feather vergisst seinen Verlauf, wenn er den Strom verliert. Was di
 
 Klappt das Hochladen nicht: zweimal schnell die Reset-Taste drücken (der Feather wird dann als Laufwerk `FTHRSNSBOOT` sichtbar) und nochmals hochladen.
 
+## 1b. Bauteile testen (Sensoren, Pumpen, Uhr)
+
+Verkabelung: siehe Verkabelungsseite. Für den Test kommt vorübergehend `firmware/Bauteiltest/Bauteiltest.ino` auf den Feather
+(gleiches Board, keine zusätzliche Bibliothek). Danach wieder `PflanzenlaborKlima` aufspielen.
+
+1. Hochladen, Seriellen Monitor auf 115200 Baud und Zeilenende "Neue Zeile" stellen.
+2. `scan`: Die Uhr muss als `0x68` erscheinen (meist auch `0x57`, ihr Speicher).
+3. `werte`: Bodensensor einmal in der Luft, einmal bis zur Linie im Wasserglas. Beide mV-Werte notieren (Eichung).
+4. Netzteil erst jetzt einstecken. Schlauch der Pumpe in ein Glas Wasser, das andere Ende in den Messbecher.
+   `pumpe 1 10`: Menge ablesen, geteilt durch 10 = ml pro Sekunde. Enter stoppt sofort.
+5. Leck- und Tanksensor mit einem nassen Finger oder im Wasserglas prüfen.
+6. `zeit 2026-12-03 18:45:00` (aktuelle Zeit) stellt die Uhr.
+
 ## 2. App starten
 
 Web Bluetooth braucht **Chrome oder Edge** und eine sichere Adresse (`https://` oder `localhost`).
