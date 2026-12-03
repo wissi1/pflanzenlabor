@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verkabelung Pflanzenlabor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhige Bauanleitung, präzise wie ein Schaltplan im Fachheft
+   IDEA: ein Verdrahtungsblatt aus einem Elektronik-Bausatz
+   PICTURE: der Feather als Platine in der Mitte, Sensoren links, Pumpen rechts, Schienen aussen
+   COLOUR and TYPE: weiss, Tinte, Ultramarin; Drahtfarben tragen die Bedeutung; Spectral + Inter
+   LAYOUT: Titel, dann das Blatt gross, darunter Schritte und Tabelle in einer Lesespalte */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#e9e7f2);--muted:light-dark(#5d5a66,#a3a1b3);
+  --line:light-dark(#e3e1ea,#262838);--card:light-dark(#f6f6fa,#151726);
+  --pcb:light-dark(#1d1f2b,#05060c);--pcbink:#e9e7f2;
+  --p3:light-dark(#c62f2f,#ff7b72);--p5:light-dark(#c2410c,#ffa657);--sig:light-dark(#1d2bd8,#8b93ff);
+  --pmp:light-dark(#0b7d86,#4cc9d4);--sw:light-dark(#7c3aed,#c4a5ff);--i2c:light-dark(#6b6878,#b6b3c6);
+  --accent:light-dark(#1d2bd8,#8b93ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.col{max-width:760px}
+h1{font:600 clamp(32px,4.6vw,48px)/1.05 Spectral,Georgia,serif;margin:0 0 14px;text-wrap:balance}
+h2{font:600 26px/1.15 Spectral,Georgia,serif;margin:40px 0 12px}
+p{margin:0 0 12px}
+.lead{font-size:18px;color:var(--muted);max-width:66ch}
+figure{margin:24px 0 0}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(8px,2vw,20px);overflow-x:auto}
+.sheet svg{display:block;width:100%;min-width:640px;height:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px;max-width:80ch}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0 0;padding:0;list-style:none;font-size:14px}
+.legend li{display:flex;align-items:center;gap:8px}
+.legend i{display:inline-block;width:26px;height:4px;border-radius:2px}
+ol.steps{padding-left:1.3em}
+ol.steps li{margin:0 0 12px;padding-left:4px}
+ol.steps b{font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:13px;color:var(--muted)}
+td:first-child{font-weight:600}
+code{font:500 14px/1 ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:2px 5px;white-space:nowrap}
+.warn{border-left:4px solid var(--p3);background:var(--card);border-radius:0 12px 12px 0;padding:14px 18px;margin:18px 0}
+.warn p:last-child{margin:0}
+/* SVG */
+svg .w{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+svg .pwr{stroke:var(--p3)} svg .p5{stroke:var(--p5);stroke-width:4} svg .gnd{stroke:var(--ink)}
+svg .sig{stroke:var(--sig)} svg .pmp{stroke:var(--pmp)} svg .sw{stroke:var(--sw);stroke-dasharray:7 5}
+svg .i2c{stroke:var(--i2c)} svg .ghost{stroke:var(--line);stroke-width:2}
+svg .dot{fill:var(--ink)}
+svg .pcb{fill:var(--pcb)} svg .usb{fill:#9aa0ad}
+svg .pin{fill:#3a3d4d;stroke:#c9a227;stroke-width:2} svg .pin.on{fill:#c9a227}
+svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+svg .pl{font-size:13px;fill:#8d90a3;font-weight:500} svg .pl.on{fill:var(--pcbink);font-weight:600}
+svg .ft{font:600 22px Spectral,Georgia,serif;fill:var(--pcbink)} svg .fs{font-size:12px;fill:#a9acbd}
+svg .box{fill:var(--bg);stroke:var(--sig);stroke-width:2} svg .box.pump{stroke:var(--pmp)}
+svg .box.clock{stroke:var(--i2c)} svg .box.psu{stroke:var(--p5)}
+svg .bt{font-size:14px;font-weight:600} svg .bs{font-size:11.5px;fill:var(--muted)}
+svg .lt{font-size:12.5px;font-weight:600;fill:var(--muted)}
+svg .rl{font-size:13px;font-weight:600} svg .rs{font-size:12px;fill:var(--muted)}
+svg .tag{fill:var(--bg);stroke:var(--sw);stroke-width:1.5} svg .tt{font-size:12px;font-weight:600;fill:var(--sw)}
+svg .bb{fill:light-dark(#f1efe8,#262836);stroke:light-dark(#d8d4c6,#3a3d50);stroke-width:1.5}
+svg .chan{fill:light-dark(#e2ded2,#1b1d29)} svg .rp{fill:light-dark(rgba(198,47,47,.13),rgba(255,123,114,.16))} svg .rm{fill:light-dark(rgba(29,43,216,.11),rgba(139,147,255,.16))}
+svg .hole{fill:light-dark(#4a4854,#0a0b12)} svg .clab,svg .rnum{font-size:9.5px;fill:var(--muted)} svg .rlab{font-size:15px;font-weight:700;fill:var(--muted)}
+svg .note{font-size:12.5px;fill:var(--muted)} svg .brace{fill:none;stroke:var(--muted);stroke-width:1.5}
+svg .cable{fill:none;stroke:light-dark(#5a5866,#8d8b9c);stroke-width:5;stroke-linecap:round}
+svg .ftb{font:600 17px Spectral,Georgia,serif;fill:var(--pcbink)} svg .fpin{fill:#c9a227} svg .fpl{font-size:9.5px;font-weight:600;fill:#c9c6d6}
+svg .jw{fill:none;stroke-width:3;stroke-linecap:round} svg .end{stroke:none}
+svg .jw.pwr{stroke:var(--p3)} svg .end.pwr{fill:var(--p3)} svg .jw.p5{stroke:var(--p5)} svg .end.p5{fill:var(--p5)}
+svg .jw.gnd{stroke:var(--ink)} svg .end.gnd{fill:var(--ink)} svg .jw.sig{stroke:var(--sig)} svg .end.sig{fill:var(--sig)}
+svg .jw.pmp{stroke:var(--pmp)} svg .end.pmp{fill:var(--pmp)} svg .jw.swb{stroke:var(--sw)} svg .end.swb{fill:var(--sw)}
+svg .jw.i2c{stroke:var(--i2c)} svg .end.i2c{fill:var(--i2c)}
+svg .soil{fill:#22242c} svg .soilhead{fill:#3a3d48} svg .wpcb{fill:#b3261e} svg .trace{stroke:#e8c27a;stroke-width:2}
+svg .pumpb{fill:#2b2e38} svg .pumph{fill:#e9e7f2;stroke:#2b2e38;stroke-width:3} svg .tube{fill:none;stroke:light-dark(#9fb8c8,#6d8796);stroke-width:4;stroke-linecap:round}
+svg .rtc{fill:#1d5fa8} svg .coin{fill:#c9cbd2;stroke:#8e919b;stroke-width:2}
+svg .psub{fill:#22242c} svg .psut{font-size:12px;font-weight:700;fill:#e9e7f2} svg .jack{fill:#2f7a3b}
+svg .cl{font-size:13.5px;font-weight:600} svg .cs{font-size:11.5px;fill:var(--muted)} svg .tiny{font-size:11px;font-weight:600;fill:var(--ink)} svg .halo{paint-order:stroke;stroke:light-dark(#f1efe8,#262836);stroke-width:5px;stroke-linejoin:round} svg .rlab.sm{font-size:12px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:500}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<main class="band"><div class="wrap">
+  <h1>Verkabelung des Pflanzenlabors</h1>
+  <p class="lead">Links am Feather hängen alle Sensoren an 3,3 Volt, rechts die vier Pumpen an 5 Volt vom Netzteil. Beide Seiten teilen sich nur die Masse (GND). Der Feather selbst bekommt seinen Strom weiter über das USB-Kabel.</p>
+
+  <figure>
+    <div class="sheet"><svg viewBox="0 0 1110 680" role="img" aria-label="Steckbrett von oben: Feather längs auf dem Brett, USB zur schmalen Kante, Sensoren links an 3,3 V, Pumpen rechts an 5 V"><rect x="440" y="70" width="324" height="578" rx="10" class="bb"/>
+<rect x="593" y="78" width="18" height="562" rx="3" class="chan"/>
+<rect x="455" y="84" width="14" height="552" rx="7" class="rm"/>
+<rect x="473" y="84" width="14" height="552" rx="7" class="rp"/>
+<rect x="717" y="84" width="14" height="552" rx="7" class="rp"/>
+<rect x="735" y="84" width="14" height="552" rx="7" class="rm"/>
+<text x="462" y="662" class="rlab" text-anchor="middle">−</text>
+<text x="462" y="87" class="rlab sm" text-anchor="middle">−</text>
+<text x="480" y="662" class="rlab" text-anchor="middle">+</text>
+<text x="480" y="87" class="rlab sm" text-anchor="middle">+</text>
+<text x="724" y="662" class="rlab" text-anchor="middle">+</text>
+<text x="724" y="87" class="rlab sm" text-anchor="middle">+</text>
+<text x="742" y="662" class="rlab" text-anchor="middle">−</text>
+<text x="742" y="87" class="rlab sm" text-anchor="middle">−</text>
+<text x="512" y="86" class="clab" text-anchor="middle">a</text>
+<text x="530" y="86" class="clab" text-anchor="middle">b</text>
+<text x="548" y="86" class="clab" text-anchor="middle">c</text>
+<text x="566" y="86" class="clab" text-anchor="middle">d</text>
+<text x="584" y="86" class="clab" text-anchor="middle">e</text>
+<text x="620" y="86" class="clab" text-anchor="middle">f</text>
+<text x="638" y="86" class="clab" text-anchor="middle">g</text>
+<text x="656" y="86" class="clab" text-anchor="middle">h</text>
+<text x="674" y="86" class="clab" text-anchor="middle">i</text>
+<text x="692" y="86" class="clab" text-anchor="middle">j</text>
+<circle cx="512" cy="96" r="2.6" class="hole"/>
+<circle cx="530" cy="96" r="2.6" class="hole"/>
+<circle cx="548" cy="96" r="2.6" class="hole"/>
+<circle cx="566" cy="96" r="2.6" class="hole"/>
+<circle cx="584" cy="96" r="2.6" class="hole"/>
+<circle cx="620" cy="96" r="2.6" class="hole"/>
+<circle cx="638" cy="96" r="2.6" class="hole"/>
+<circle cx="656" cy="96" r="2.6" class="hole"/>
+<circle cx="674" cy="96" r="2.6" class="hole"/>
+<circle cx="692" cy="96" r="2.6" class="hole"/>
+<circle cx="462" cy="96" r="2.6" class="hole"/>
+<circle cx="480" cy="96" r="2.6" class="hole"/>
+<circle cx="724" cy="96" r="2.6" class="hole"/>
+<circle cx="742" cy="96" r="2.6" class="hole"/>
+<text x="497" y="99.5" class="rnum" text-anchor="middle">1</text>
+<circle cx="512" cy="114" r="2.6" class="hole"/>
+<circle cx="530" cy="114" r="2.6" class="hole"/>
+<circle cx="548" cy="114" r="2.6" class="hole"/>
+<circle cx="566" cy="114" r="2.6" class="hole"/>
+<circle cx="584" cy="114" r="2.6" class="hole"/>
+<circle cx="620" cy="114" r="2.6" class="hole"/>
+<circle cx="638" cy="114" r="2.6" class="hole"/>
+<circle cx="656" cy="114" r="2.6" class="hole"/>
+<circle cx="674" cy="114" r="2.6" class="hole"/>
+<circle cx="692" cy="114" r="2.6" class="hole"/>
+<circle cx="462" cy="114" r="2.6" class="hole"/>
+<circle cx="480" cy="114" r="2.6" class="hole"/>
+<circle cx="724" cy="114" r="2.6" class="hole"/>
+<circle cx="742" cy="114" r="2.6" class="hole"/>
+<circle cx="512" cy="132" r="2.6" class="hole"/>
+<circle cx="530" cy="132" r="2.6" class="hole"/>
+<circle cx="548" cy="132" r="2.6" class="hole"/>
+<circle cx="566" cy="132" r="2.6" class="hole"/>
+<circle cx="584" cy="132" r="2.6" class="hole"/>
+<circle cx="620" cy="132" r="2.6" class="hole"/>
+<circle cx="638" cy="132" r="2.6" class="hole"/>
+<circle cx="656" cy="132" r="2.6" class="hole"/>
+<circle cx="674" cy="132" r="2.6" class="hole"/>
+<circle cx="692" cy="132" r="2.6" class="hole"/>
+<circle cx="462" cy="132" r="2.6" class="hole"/>
+<circle cx="480" cy="132" r="2.6" class="hole"/>
+<circle cx="724" cy="132" r="2.6" class="hole"/>
+<circle cx="742" cy="132" r="2.6" class="hole"/>
+<circle cx="512" cy="150" r="2.6" class="hole"/>
+<circle cx="530" cy="150" r="2.6" class="hole"/>
+<circle cx="548" cy="150" r="2.6" class="hole"/>
+<circle cx="566" cy="150" r="2.6" class="hole"/>
+<circle cx="584" cy="150" r="2.6" class="hole"/>
+<circle cx="620" cy="150" r="2.6" class="hole"/>
+<circle cx="638" cy="150" r="2.6" class="hole"/>
+<circle cx="656" cy="150" r="2.6" class="hole"/>
+<circle cx="674" cy="150" r="2.6" class="hole"/>
+<circle cx="692" cy="150" r="2.6" class="hole"/>
+<circle cx="462" cy="150" r="2.6" class="hole"/>
+<circle cx="480" cy="150" r="2.6" class="hole"/>
+<circle cx="724" cy="150" r="2.6" class="hole"/>
+<circle cx="742" cy="150" r="2.6" class="hole"/>
+<circle cx="512" cy="168" r="2.6" class="hole"/>
+<circle cx="530" cy="168" r="2.6" class="hole"/>
+<circle cx="548" cy="168" r="2.6" class="hole"/>
+<circle cx="566" cy="168" r="2.6" class="hole"/>
+<circle cx="584" cy="168" r="2.6" class="hole"/>
+<circle cx="620" cy="168" r="2.6" class="hole"/>
+<circle cx="638" cy="168" r="2.6" class="hole"/>
+<circle cx="656" cy="168" r="2.6" class="hole"/>
+<circle cx="674" cy="168" r="2.6" class="hole"/>
+<circle cx="692" cy="168" r="2.6" class="hole"/>
+<circle cx="462" cy="168" r="2.6" class="hole"/>
+<circle cx="480" cy="168" r="2.6" class="hole"/>
+<circle cx="724" cy="168" r="2.6" class="hole"/>
+<circle cx="742" cy="168" r="2.6" class="hole"/>
+<text x="497" y="171.5" class="rnum" text-anchor="middle">5</text>
+<circle cx="512" cy="186" r="2.6" class="hole"/>
+<circle cx="530" cy="186" r="2.6" class="hole"/>
+<circle cx="548" cy="186" r="2.6" class="hole"/>
+<circle cx="566" cy="186" r="2.6" class="hole"/>
+<circle cx="584" cy="186" r="2.6" class="hole"/>
+<circle cx="620" cy="186" r="2.6" class="hole"/>
+<circle cx="638" cy="186" r="2.6" class="hole"/>
+<circle cx="656" cy="186" r="2.6" class="hole"/>
+<circle cx="674" cy="186" r="2.6" class="hole"/>
+<circle cx="692" cy="186" r="2.6" class="hole"/>
+<circle cx="462" cy="186" r="2.6" class="hole"/>
+<circle cx="480" cy="186" r="2.6" class="hole"/>
+<circle cx="724" cy="186" r="2.6" class="hole"/>
+<circle cx="742" cy="186" r="2.6" class="hole"/>
+<circle cx="512" cy="204" r="2.6" class="hole"/>
+<circle cx="530" cy="204" r="2.6" class="hole"/>
+<circle cx="548" cy="204" r="2.6" class="hole"/>
+<circle cx="566" cy="204" r="2.6" class="hole"/>
+<circle cx="584" cy="204" r="2.6" class="hole"/>
+<circle cx="620" cy="204" r="2.6" class="hole"/>
+<circle cx="638" cy="204" r="2.6" class="hole"/>
+<circle cx="656" cy="204" r="2.6" class="hole"/>
+<circle cx="674" cy="204" r="2.6" class="hole"/>
+<circle cx="692" cy="204" r="2.6" class="hole"/>
+<circle cx="462" cy="204" r="2.6" class="hole"/>
+<circle cx="480" cy="204" r="2.6" class="hole"/>
+<circle cx="724" cy="204" r="2.6" class="hole"/>
+<circle cx="742" cy="204" r="2.6" class="hole"/>
+<circle cx="512" cy="222" r="2.6" class="hole"/>
+<circle cx="530" cy="222" r="2.6" class="hole"/>
+<circle cx="548" cy="222" r="2.6" class="hole"/>
+<circle cx="566" cy="222" r="2.6" class="hole"/>
+<circle cx="584" cy="222" r="2.6" class="hole"/>
+<circle cx="620" cy="222" r="2.6" class="hole"/>
+<circle cx="638" cy="222" r="2.6" class="hole"/>
+<circle cx="656" cy="222" r="2.6" class="hole"/>
+<circle cx="674" cy="222" r="2.6" class="hole"/>
+<circle cx="692" cy="222" r="2.6" class="hole"/>
+<circle cx="462" cy="222" r="2.6" class="hole"/>
+<circle cx="480" cy="222" r="2.6" class="hole"/>
+<circle cx="724" cy="222" r="2.6" class="hole"/>
+<circle cx="742" cy="222" r="2.6" class="hole"/>
+<circle cx="512" cy="240" r="2.6" class="hole"/>
+<circle cx="530" cy="240" r="2.6" class="hole"/>
+<circle cx="548" cy="240" r="2.6" class="hole"/>
+<circle cx="566" cy="240" r="2.6" class="hole"/>
+<circle cx="584" cy="240" r="2.6" class="hole"/>
+<circle cx="620" cy="240" r="2.6" class="hole"/>
+<circle cx="638" cy="240" r="2.6" class="hole"/>
+<circle cx="656" cy="240" r="2.6" class="hole"/>
+<circle cx="674" cy="240" r="2.6" class="hole"/>
+<circle cx="692" cy="240" r="2.6" class="hole"/>
+<circle cx="462" cy="240" r="2.6" class="hole"/>
+<circle cx="480" cy="240" r="2.6" class="hole"/>
+<circle cx="724" cy="240" r="2.6" class="hole"/>
+<circle cx="742" cy="240" r="2.6" class="hole"/>
+<circle cx="512" cy="258" r="2.6" class="hole"/>
+<circle cx="530" cy="258" r="2.6" class="hole"/>
+<circle cx="548" cy="258" r="2.6" class="hole"/>
+<circle cx="566" cy="258" r="2.6" class="hole"/>
+<circle cx="584" cy="258" r="2.6" class="hole"/>
+<circle cx="620" cy="258" r="2.6" class="hole"/>
+<circle cx="638" cy="258" r="2.6" class="hole"/>
+<circle cx="656" cy="258" r="2.6" class="hole"/>
+<circle cx="674" cy="258" r="2.6" class="hole"/>
+<circle cx="692" cy="258" r="2.6" class="hole"/>
+<circle cx="462" cy="258" r="2.6" class="hole"/>
+<circle cx="480" cy="258" r="2.6" class="hole"/>
+<circle cx="724" cy="258" r="2.6" class="hole"/>
+<circle cx="742" cy="258" r="2.6" class="hole"/>
+<text x="497" y="261.5" class="rnum" text-anchor="middle">10</text>
+<circle cx="512" cy="276" r="2.6" class="hole"/>
+<circle cx="530" cy="276" r="2.6" class="hole"/>
+<circle cx="548" cy="276" r="2.6" class="hole"/>
+<circle cx="566" cy="276" r="2.6" class="hole"/>
+<circle cx="584" cy="276" r="2.6" class="hole"/>
+<circle cx="620" cy="276" r="2.6" class="hole"/>
+<circle cx="638" cy="276" r="2.6" class="hole"/>
+<circle cx="656" cy="276" r="2.6" class="hole"/>
+<circle cx="674" cy="276" r="2.6" class="hole"/>
+<circle cx="692" cy="276" r="2.6" class="hole"/>
+<circle cx="462" cy="276" r="2.6" class="hole"/>
+<circle cx="480" cy="276" r="2.6" class="hole"/>
+<circle cx="724" cy="276" r="2.6" class="hole"/>
+<circle cx="742" cy="276" r="2.6" class="hole"/>
+<circle cx="512" cy="294" r="2.6" class="hole"/>
+<circle cx="530" cy="294" r="2.6" class="hole"/>
+<circle cx="548" cy="294" r="2.6" class="hole"/>
+<circle cx="566" cy="294" r="2.6" class="hole"/>
+<circle cx="584" cy="294" r="2.6" class="hole"/>
+<circle cx="620" cy="294" r="2.6" class="hole"/>
+<circle cx="638" cy="294" r="2.6" class="hole"/>
+<circle cx="656" cy="294" r="2.6" class="hole"/>
+<circle cx="674" cy="294" r="2.6" class="hole"/>
+<circle cx="692" cy="294" r="2.6" class="hole"/>
+<circle cx="462" cy="294" r="2.6" class="hole"/>
+<circle cx="480" cy="294" r="2.6" class="hole"/>
+<circle cx="724" cy="294" r="2.6" class="hole"/>
+<circle cx="742" cy="294" r="2.6" class="hole"/>
+<circle cx="512" cy="312" r="2.6" class="hole"/>
+<circle cx="530" cy="312" r="2.6" class="hole"/>
+<circle cx="548" cy="312" r="2.6" class="hole"/>
+<circle cx="566" cy="312" r="2.6" class="hole"/>
+<circle cx="584" cy="312" r="2.6" class="hole"/>
+<circle cx="620" cy="312" r="2.6" class="hole"/>
+<circle cx="638" cy="312" r="2.6" class="hole"/>
+<circle cx="656" cy="312" r="2.6" class="hole"/>
+<circle cx="674" cy="312" r="2.6" class="hole"/>
+<circle cx="692" cy="312" r="2.6" class="hole"/>
+<circle cx="462" cy="312" r="2.6" class="hole"/>
+<circle cx="480" cy="312" r="2.6" class="hole"/>
+<circle cx="724" cy="312" r="2.6" class="hole"/>
+<circle cx="742" cy="312" r="2.6" class="hole"/>
+<circle cx="512" cy="330" r="2.6" class="hole"/>
+<circle cx="530" cy="330" r="2.6" class="hole"/>
+<circle cx="548" cy="330" r="2.6" class="hole"/>
+<circle cx="566" cy="330" r="2.6" class="hole"/>
+<circle cx="584" cy="330" r="2.6" class="hole"/>
+<circle cx="620" cy="330" r="2.6" class="hole"/>
+<circle cx="638" cy="330" r="2.6" class="hole"/>
+<circle cx="656" cy="330" r="2.6" class="hole"/>
+<circle cx="674" cy="330" r="2.6" class="hole"/>
+<circle cx="692" cy="330" r="2.6" class="hole"/>
+<circle cx="462" cy="330" r="2.6" class="hole"/>
+<circle cx="480" cy="330" r="2.6" class="hole"/>
+<circle cx="724" cy="330" r="2.6" class="hole"/>
+<circle cx="742" cy="330" r="2.6" class="hole"/>
+<circle cx="512" cy="348" r="2.6" class="hole"/>
+<circle cx="530" cy="348" r="2.6" class="hole"/>
+<circle cx="548" cy="348" r="2.6" class="hole"/>
+<circle cx="566" cy="348" r="2.6" class="hole"/>
+<circle cx="584" cy="348" r="2.6" class="hole"/>
+<circle cx="620" cy="348" r="2.6" class="hole"/>
+<circle cx="638" cy="348" r="2.6" class="hole"/>
+<circle cx="656" cy="348" r="2.6" class="hole"/>
+<circle cx="674" cy="348" r="2.6" class="hole"/>
+<circle cx="692" cy="348" r="2.6" class="hole"/>
+<circle cx="462" cy="348" r="2.6" class="hole"/>
+<circle cx="480" cy="348" r="2.6" class="hole"/>
+<circle cx="724" cy="348" r="2.6" class="hole"/>
+<circle cx="742" cy="348" r="2.6" class="hole"/>
+<text x="497" y="351.5" class="rnum" text-anchor="middle">15</text>
+<circle cx="512" cy="366" r="2.6" class="hole"/>
+<circle cx="530" cy="366" r="2.6" class="hole"/>
+<circle cx="548" cy="366" r="2.6" class="hole"/>
+<circle cx="566" cy="366" r="2.6" class="hole"/>
+<circle cx="584" cy="366" r="2.6" class="hole"/>
+<circle cx="620" cy="366" r="2.6" class="hole"/>
+<circle cx="638" cy="366" r="2.6" class="hole"/>
+<circle cx="656" cy="366" r="2.6" class="hole"/>
+<circle cx="674" cy="366" r="2.6" class="hole"/>
+<circle cx="692" cy="366" r="2.6" class="hole"/>
+<circle cx="462" cy="366" r="2.6" class="hole"/>
+<circle cx="480" cy="366" r="2.6" class="hole"/>
+<circle cx="724" cy="366" r="2.6" class="hole"/>
+<circle cx="742" cy="366" r="2.6" class="hole"/>
+<circle cx="512" cy="384" r="2.6" class="hole"/>
+<circle cx="530" cy="384" r="2.6" class="hole"/>
+<circle cx="548" cy="384" r="2.6" class="hole"/>
+<circle cx="566" cy="384" r="2.6" class="hole"/>
+<circle cx="584" cy="384" r="2.6" class="hole"/>
+<circle cx="620" cy="384" r="2.6" class="hole"/>
+<circle cx="638" cy="384" r="2.6" class="hole"/>
+<circle cx="656" cy="384" r="2.6" class="hole"/>
+<circle cx="674" cy="384" r="2.6" class="hole"/>
+<circle cx="692" cy="384" r="2.6" class="hole"/>
+<circle cx="462" cy="384" r="2.6" class="hole"/>
+<circle cx="480" cy="384" r="2.6" class="hole"/>
+<circle cx="724" cy="384" r="2.6" class="hole"/>
+<circle cx="742" cy="384" r="2.6" class="hole"/>
+<circle cx="512" cy="402" r="2.6" class="hole"/>
+<circle cx="530" cy="402" r="2.6" class="hole"/>
+<circle cx="548" cy="402" r="2.6" class="hole"/>
+<circle cx="566" cy="402" r="2.6" class="hole"/>
+<circle cx="584" cy="402" r="2.6" class="hole"/>
+<circle cx="620" cy="402" r="2.6" class="hole"/>
+<circle cx="638" cy="402" r="2.6" class="hole"/>
+<circle cx="656" cy="402" r="2.6" class="hole"/>
+<circle cx="674" cy="402" r="2.6" class="hole"/>
+<circle cx="692" cy="402" r="2.6" class="hole"/>
+<circle cx="462" cy="402" r="2.6" class="hole"/>
+<circle cx="480" cy="402" r="2.6" class="hole"/>
+<circle cx="724" cy="402" r="2.6" class="hole"/>
+<circle cx="742" cy="402" r="2.6" class="hole"/>
+<circle cx="512" cy="420" r="2.6" class="hole"/>
+<circle cx="530" cy="420" r="2.6" class="hole"/>
+<circle cx="548" cy="420" r="2.6" class="hole"/>
+<circle cx="566" cy="420" r="2.6" class="hole"/>
+<circle cx="584" cy="420" r="2.6" class="hole"/>
+<circle cx="620" cy="420" r="2.6" class="hole"/>
+<circle cx="638" cy="420" r="2.6" class="hole"/>
+<circle cx="656" cy="420" r="2.6" class="hole"/>
+<circle cx="674" cy="420" r="2.6" class="hole"/>
+<circle cx="692" cy="420" r="2.6" class="hole"/>
+<circle cx="462" cy="420" r="2.6" class="hole"/>
+<circle cx="480" cy="420" r="2.6" class="hole"/>
+<circle cx="724" cy="420" r="2.6" class="hole"/>
+<circle cx="742" cy="420" r="2.6" class="hole"/>
+<circle cx="512" cy="438" r="2.6" class="hole"/>
+<circle cx="530" cy="438" r="2.6" class="hole"/>
+<circle cx="548" cy="438" r="2.6" class="hole"/>
+<circle cx="566" cy="438" r="2.6" class="hole"/>
+<circle cx="584" cy="438" r="2.6" class="hole"/>
+<circle cx="620" cy="438" r="2.6" class="hole"/>
+<circle cx="638" cy="438" r="2.6" class="hole"/>
+<circle cx="656" cy="438" r="2.6" class="hole"/>
+<circle cx="674" cy="438" r="2.6" class="hole"/>
+<circle cx="692" cy="438" r="2.6" class="hole"/>
+<circle cx="462" cy="438" r="2.6" class="hole"/>
+<circle cx="480" cy="438" r="2.6" class="hole"/>
+<circle cx="724" cy="438" r="2.6" class="hole"/>
+<circle cx="742" cy="438" r="2.6" class="hole"/>
+<text x="497" y="441.5" class="rnum" text-anchor="middle">20</text>
+<circle cx="512" cy="456" r="2.6" class="hole"/>
+<circle cx="530" cy="456" r="2.6" class="hole"/>
+<circle cx="548" cy="456" r="2.6" class="hole"/>
+<circle cx="566" cy="456" r="2.6" class="hole"/>
+<circle cx="584" cy="456" r="2.6" class="hole"/>
+<circle cx="620" cy="456" r="2.6" class="hole"/>
+<circle cx="638" cy="456" r="2.6" class="hole"/>
+<circle cx="656" cy="456" r="2.6" class="hole"/>
+<circle cx="674" cy="456" r="2.6" class="hole"/>
+<circle cx="692" cy="456" r="2.6" class="hole"/>
+<circle cx="462" cy="456" r="2.6" class="hole"/>
+<circle cx="480" cy="456" r="2.6" class="hole"/>
+<circle cx="724" cy="456" r="2.6" class="hole"/>
+<circle cx="742" cy="456" r="2.6" class="hole"/>
+<circle cx="512" cy="474" r="2.6" class="hole"/>
+<circle cx="530" cy="474" r="2.6" class="hole"/>
+<circle cx="548" cy="474" r="2.6" class="hole"/>
+<circle cx="566" cy="474" r="2.6" class="hole"/>
+<circle cx="584" cy="474" r="2.6" class="hole"/>
+<circle cx="620" cy="474" r="2.6" class="hole"/>
+<circle cx="638" cy="474" r="2.6" class="hole"/>
+<circle cx="656" cy="474" r="2.6" class="hole"/>
+<circle cx="674" cy="474" r="2.6" class="hole"/>
+<circle cx="692" cy="474" r="2.6" class="hole"/>
+<circle cx="462" cy="474" r="2.6" class="hole"/>
+<circle cx="480" cy="474" r="2.6" class="hole"/>
+<circle cx="724" cy="474" r="2.6" class="hole"/>
+<circle cx="742" cy="474" r="2.6" class="hole"/>
+<circle cx="512" cy="492" r="2.6" class="hole"/>
+<circle cx="530" cy="492" r="2.6" class="hole"/>
+<circle cx="548" cy="492" r="2.6" class="hole"/>
+<circle cx="566" cy="492" r="2.6" class="hole"/>
+<circle cx="584" cy="492" r="2.6" class="hole"/>
+<circle cx="620" cy="492" r="2.6" class="hole"/>
+<circle cx="638" cy="492" r="2.6" class="hole"/>
+<circle cx="656" cy="492" r="2.6" class="hole"/>
+<circle cx="674" cy="492" r="2.6" class="hole"/>
+<circle cx="692" cy="492" r="2.6" class="hole"/>
+<circle cx="462" cy="492" r="2.6" class="hole"/>
+<circle cx="480" cy="492" r="2.6" class="hole"/>
+<circle cx="724" cy="492" r="2.6" class="hole"/>
+<circle cx="742" cy="492" r="2.6" class="hole"/>
+<circle cx="512" cy="510" r="2.6" class="hole"/>
+<circle cx="530" cy="510" r="2.6" class="hole"/>
+<circle cx="548" cy="510" r="2.6" class="hole"/>
+<circle cx="566" cy="510" r="2.6" class="hole"/>
+<circle cx="584" cy="510" r="2.6" class="hole"/>
+<circle cx="620" cy="510" r="2.6" class="hole"/>
+<circle cx="638" cy="510" r="2.6" class="hole"/>
+<circle cx="656" cy="510" r="2.6" class="hole"/>
+<circle cx="674" cy="510" r="2.6" class="hole"/>
+<circle cx="692" cy="510" r="2.6" class="hole"/>
+<circle cx="462" cy="510" r="2.6" class="hole"/>
+<circle cx="480" cy="510" r="2.6" class="hole"/>
+<circle cx="724" cy="510" r="2.6" class="hole"/>
+<circle cx="742" cy="510" r="2.6" class="hole"/>
+<circle cx="512" cy="528" r="2.6" class="hole"/>
+<circle cx="530" cy="528" r="2.6" class="hole"/>
+<circle cx="548" cy="528" r="2.6" class="hole"/>
+<circle cx="566" cy="528" r="2.6" class="hole"/>
+<circle cx="584" cy="528" r="2.6" class="hole"/>
+<circle cx="620" cy="528" r="2.6" class="hole"/>
+<circle cx="638" cy="528" r="2.6" class="hole"/>
+<circle cx="656" cy="528" r="2.6" class="hole"/>
+<circle cx="674" cy="528" r="2.6" class="hole"/>
+<circle cx="692" cy="528" r="2.6" class="hole"/>
+<circle cx="462" cy="528" r="2.6" class="hole"/>
+<circle cx="480" cy="528" r="2.6" class="hole"/>
+<circle cx="724" cy="528" r="2.6" class="hole"/>
+<circle cx="742" cy="528" r="2.6" class="hole"/>
+<text x="497" y="531.5" class="rnum" text-anchor="middle">25</text>
+<circle cx="512" cy="546" r="2.6" class="hole"/>
+<circle cx="530" cy="546" r="2.6" class="hole"/>
+<circle cx="548" cy="546" r="2.6" class="hole"/>
+<circle cx="566" cy="546" r="2.6" class="hole"/>
+<circle cx="584" cy="546" r="2.6" class="hole"/>
+<circle cx="620" cy="546" r="2.6" class="hole"/>
+<circle cx="638" cy="546" r="2.6" class="hole"/>
+<circle cx="656" cy="546" r="2.6" class="hole"/>
+<circle cx="674" cy="546" r="2.6" class="hole"/>
+<circle cx="692" cy="546" r="2.6" class="hole"/>
+<circle cx="462" cy="546" r="2.6" class="hole"/>
+<circle cx="480" cy="546" r="2.6" class="hole"/>
+<circle cx="724" cy="546" r="2.6" class="hole"/>
+<circle cx="742" cy="546" r="2.6" class="hole"/>
+<circle cx="512" cy="564" r="2.6" class="hole"/>
+<circle cx="530" cy="564" r="2.6" class="hole"/>
+<circle cx="548" cy="564" r="2.6" class="hole"/>
+<circle cx="566" cy="564" r="2.6" class="hole"/>
+<circle cx="584" cy="564" r="2.6" class="hole"/>
+<circle cx="620" cy="564" r="2.6" class="hole"/>
+<circle cx="638" cy="564" r="2.6" class="hole"/>
+<circle cx="656" cy="564" r="2.6" class="hole"/>
+<circle cx="674" cy="564" r="2.6" class="hole"/>
+<circle cx="692" cy="564" r="2.6" class="hole"/>
+<circle cx="462" cy="564" r="2.6" class="hole"/>
+<circle cx="480" cy="564" r="2.6" class="hole"/>
+<circle cx="724" cy="564" r="2.6" class="hole"/>
+<circle cx="742" cy="564" r="2.6" class="hole"/>
+<circle cx="512" cy="582" r="2.6" class="hole"/>
+<circle cx="530" cy="582" r="2.6" class="hole"/>
+<circle cx="548" cy="582" r="2.6" class="hole"/>
+<circle cx="566" cy="582" r="2.6" class="hole"/>
+<circle cx="584" cy="582" r="2.6" class="hole"/>
+<circle cx="620" cy="582" r="2.6" class="hole"/>
+<circle cx="638" cy="582" r="2.6" class="hole"/>
+<circle cx="656" cy="582" r="2.6" class="hole"/>
+<circle cx="674" cy="582" r="2.6" class="hole"/>
+<circle cx="692" cy="582" r="2.6" class="hole"/>
+<circle cx="462" cy="582" r="2.6" class="hole"/>
+<circle cx="480" cy="582" r="2.6" class="hole"/>
+<circle cx="724" cy="582" r="2.6" class="hole"/>
+<circle cx="742" cy="582" r="2.6" class="hole"/>
+<circle cx="512" cy="600" r="2.6" class="hole"/>
+<circle cx="530" cy="600" r="2.6" class="hole"/>
+<circle cx="548" cy="600" r="2.6" class="hole"/>
+<circle cx="566" cy="600" r="2.6" class="hole"/>
+<circle cx="584" cy="600" r="2.6" class="hole"/>
+<circle cx="620" cy="600" r="2.6" class="hole"/>
+<circle cx="638" cy="600" r="2.6" class="hole"/>
+<circle cx="656" cy="600" r="2.6" class="hole"/>
+<circle cx="674" cy="600" r="2.6" class="hole"/>
+<circle cx="692" cy="600" r="2.6" class="hole"/>
+<circle cx="462" cy="600" r="2.6" class="hole"/>
+<circle cx="480" cy="600" r="2.6" class="hole"/>
+<circle cx="724" cy="600" r="2.6" class="hole"/>
+<circle cx="742" cy="600" r="2.6" class="hole"/>
+<circle cx="512" cy="618" r="2.6" class="hole"/>
+<circle cx="530" cy="618" r="2.6" class="hole"/>
+<circle cx="548" cy="618" r="2.6" class="hole"/>
+<circle cx="566" cy="618" r="2.6" class="hole"/>
+<circle cx="584" cy="618" r="2.6" class="hole"/>
+<circle cx="620" cy="618" r="2.6" class="hole"/>
+<circle cx="638" cy="618" r="2.6" class="hole"/>
+<circle cx="656" cy="618" r="2.6" class="hole"/>
+<circle cx="674" cy="618" r="2.6" class="hole"/>
+<circle cx="692" cy="618" r="2.6" class="hole"/>
+<circle cx="462" cy="618" r="2.6" class="hole"/>
+<circle cx="480" cy="618" r="2.6" class="hole"/>
+<circle cx="724" cy="618" r="2.6" class="hole"/>
+<circle cx="742" cy="618" r="2.6" class="hole"/>
+<text x="497" y="621.5" class="rnum" text-anchor="middle">30</text>
+<text x="428" y="66" class="note" text-anchor="end">schmale Kante des Steckbretts</text>
+<path d="M432,62 H444 M444,62 h316" class="brace"/>
+<rect x="517" y="96" width="152" height="332" rx="9" class="pcb"/>
+<path d="M593.0,84 V22" class="cable"/>
+<rect x="575.0" y="82" width="36" height="22" rx="4" class="usb"/>
+<text x="619.0" y="30" class="note" text-anchor="start">USB-Kabel zum Ladegerät</text>
+<text x="647" y="156" class="ftb" text-anchor="end">Feather</text>
+<circle cx="530" cy="132" r="4.2" class="fpin"/>
+<text x="539" y="135.5" class="fpl" text-anchor="start">RST</text>
+<circle cx="530" cy="150" r="4.2" class="fpin"/>
+<text x="539" y="153.5" class="fpl" text-anchor="start">3V</text>
+<circle cx="530" cy="168" r="4.2" class="fpin"/>
+<text x="539" y="171.5" class="fpl" text-anchor="start">AREF</text>
+<circle cx="530" cy="186" r="4.2" class="fpin"/>
+<text x="539" y="189.5" class="fpl" text-anchor="start">GND</text>
+<circle cx="530" cy="204" r="4.2" class="fpin"/>
+<text x="539" y="207.5" class="fpl" text-anchor="start">A0</text>
+<circle cx="530" cy="222" r="4.2" class="fpin"/>
+<text x="539" y="225.5" class="fpl" text-anchor="start">A1</text>
+<circle cx="530" cy="240" r="4.2" class="fpin"/>
+<text x="539" y="243.5" class="fpl" text-anchor="start">A2</text>
+<circle cx="530" cy="258" r="4.2" class="fpin"/>
+<text x="539" y="261.5" class="fpl" text-anchor="start">A3</text>
+<circle cx="530" cy="276" r="4.2" class="fpin"/>
+<text x="539" y="279.5" class="fpl" text-anchor="start">A4</text>
+<circle cx="530" cy="294" r="4.2" class="fpin"/>
+<text x="539" y="297.5" class="fpl" text-anchor="start">A5</text>
+<circle cx="530" cy="312" r="4.2" class="fpin"/>
+<text x="539" y="315.5" class="fpl" text-anchor="start">SCK</text>
+<circle cx="530" cy="330" r="4.2" class="fpin"/>
+<text x="539" y="333.5" class="fpl" text-anchor="start">MO</text>
+<circle cx="530" cy="348" r="4.2" class="fpin"/>
+<text x="539" y="351.5" class="fpl" text-anchor="start">MI</text>
+<circle cx="530" cy="366" r="4.2" class="fpin"/>
+<text x="539" y="369.5" class="fpl" text-anchor="start">RX</text>
+<circle cx="530" cy="384" r="4.2" class="fpin"/>
+<text x="539" y="387.5" class="fpl" text-anchor="start">TX</text>
+<circle cx="530" cy="402" r="4.2" class="fpin"/>
+<text x="539" y="405.5" class="fpl" text-anchor="start">D2</text>
+<circle cx="656" cy="204" r="4.2" class="fpin"/>
+<text x="647" y="207.5" class="fpl" text-anchor="end">BAT</text>
+<circle cx="656" cy="222" r="4.2" class="fpin"/>
+<text x="647" y="225.5" class="fpl" text-anchor="end">EN</text>
+<circle cx="656" cy="240" r="4.2" class="fpin"/>
+<text x="647" y="243.5" class="fpl" text-anchor="end">USB</text>
+<circle cx="656" cy="258" r="4.2" class="fpin"/>
+<text x="647" y="261.5" class="fpl" text-anchor="end">D13</text>
+<circle cx="656" cy="276" r="4.2" class="fpin"/>
+<text x="647" y="279.5" class="fpl" text-anchor="end">D12</text>
+<circle cx="656" cy="294" r="4.2" class="fpin"/>
+<text x="647" y="297.5" class="fpl" text-anchor="end">D11</text>
+<circle cx="656" cy="312" r="4.2" class="fpin"/>
+<text x="647" y="315.5" class="fpl" text-anchor="end">D10</text>
+<circle cx="656" cy="330" r="4.2" class="fpin"/>
+<text x="647" y="333.5" class="fpl" text-anchor="end">D9</text>
+<circle cx="656" cy="348" r="4.2" class="fpin"/>
+<text x="647" y="351.5" class="fpl" text-anchor="end">D6</text>
+<circle cx="656" cy="366" r="4.2" class="fpin"/>
+<text x="647" y="369.5" class="fpl" text-anchor="end">D5</text>
+<circle cx="656" cy="384" r="4.2" class="fpin"/>
+<text x="647" y="387.5" class="fpl" text-anchor="end">SCL</text>
+<circle cx="656" cy="402" r="4.2" class="fpin"/>
+<text x="647" y="405.5" class="fpl" text-anchor="end">SDA</text>
+<line x1="512" y1="150" x2="480" y2="150" class="jw pwr"/>
+<circle cx="480" cy="150" r="3.4" class="end pwr"/>
+<line x1="512" y1="186" x2="462" y2="186" class="jw gnd"/>
+<circle cx="462" cy="186" r="3.4" class="end gnd"/>
+<polygon points="210,101 330,101 330,123 210,123 186,112" class="soil"/>
+<rect x="296" y="101" width="34" height="22" class="soilhead"/>
+<text x="180" y="110" class="cl" text-anchor="end">Bodensensor 1</text>
+<text x="180" y="125" class="cs" text-anchor="end">Granatapfel · A0</text>
+<line x1="330" y1="119" x2="462" y2="114" class="jw gnd"/>
+<circle cx="462" cy="114" r="3.4" class="end gnd"/>
+<line x1="330" y1="105" x2="480" y2="96" class="jw pwr"/>
+<circle cx="480" cy="96" r="3.4" class="end pwr"/>
+<line x1="330" y1="112" x2="512" y2="204" class="jw sig"/>
+<circle cx="512" cy="204" r="3.4" class="end sig"/>
+<polygon points="210,177 330,177 330,199 210,199 186,188" class="soil"/>
+<rect x="296" y="177" width="34" height="22" class="soilhead"/>
+<text x="180" y="186" class="cl" text-anchor="end">Bodensensor 2</text>
+<text x="180" y="201" class="cs" text-anchor="end">Ficus · A1</text>
+<line x1="330" y1="195" x2="462" y2="204" class="jw gnd"/>
+<circle cx="462" cy="204" r="3.4" class="end gnd"/>
+<line x1="330" y1="181" x2="480" y2="186" class="jw pwr"/>
+<circle cx="480" cy="186" r="3.4" class="end pwr"/>
+<line x1="330" y1="188" x2="512" y2="222" class="jw sig"/>
+<circle cx="512" cy="222" r="3.4" class="end sig"/>
+<polygon points="210,253 330,253 330,275 210,275 186,264" class="soil"/>
+<rect x="296" y="253" width="34" height="22" class="soilhead"/>
+<text x="180" y="262" class="cl" text-anchor="end">Bodensensor 3</text>
+<text x="180" y="277" class="cs" text-anchor="end">Portulacaria · A2</text>
+<line x1="330" y1="271" x2="462" y2="276" class="jw gnd"/>
+<circle cx="462" cy="276" r="3.4" class="end gnd"/>
+<line x1="330" y1="257" x2="480" y2="258" class="jw pwr"/>
+<circle cx="480" cy="258" r="3.4" class="end pwr"/>
+<line x1="330" y1="264" x2="512" y2="240" class="jw sig"/>
+<circle cx="512" cy="240" r="3.4" class="end sig"/>
+<polygon points="210,329 330,329 330,351 210,351 186,340" class="soil"/>
+<rect x="296" y="329" width="34" height="22" class="soilhead"/>
+<text x="180" y="338" class="cl" text-anchor="end">Bodensensor 4</text>
+<text x="180" y="353" class="cs" text-anchor="end">Kaffee · A3</text>
+<line x1="330" y1="347" x2="462" y2="348" class="jw gnd"/>
+<circle cx="462" cy="348" r="3.4" class="end gnd"/>
+<line x1="330" y1="333" x2="480" y2="330" class="jw pwr"/>
+<circle cx="480" cy="330" r="3.4" class="end pwr"/>
+<line x1="330" y1="340" x2="512" y2="258" class="jw sig"/>
+<circle cx="512" cy="258" r="3.4" class="end sig"/>
+<polygon points="210,405 330,405 330,427 210,427 186,416" class="soil"/>
+<rect x="296" y="405" width="34" height="22" class="soilhead"/>
+<text x="180" y="414" class="cl" text-anchor="end">Bodensensor 5</text>
+<text x="180" y="429" class="cs" text-anchor="end">Anzucht · A4</text>
+<line x1="330" y1="423" x2="462" y2="420" class="jw gnd"/>
+<circle cx="462" cy="420" r="3.4" class="end gnd"/>
+<line x1="330" y1="409" x2="480" y2="402" class="jw pwr"/>
+<circle cx="480" cy="402" r="3.4" class="end pwr"/>
+<line x1="330" y1="416" x2="512" y2="276" class="jw sig"/>
+<circle cx="512" cy="276" r="3.4" class="end sig"/>
+<rect x="250" y="484" width="80" height="32" rx="3" class="wpcb"/>
+<line x1="256" y1="490.0" x2="318" y2="490.0" class="trace"/>
+<line x1="256" y1="496.5" x2="318" y2="496.5" class="trace"/>
+<line x1="256" y1="503.0" x2="318" y2="503.0" class="trace"/>
+<line x1="256" y1="509.5" x2="318" y2="509.5" class="trace"/>
+<text x="240" y="498" class="cl" text-anchor="end">Lecksensor</text>
+<text x="240" y="513" class="cs" text-anchor="end">Wanne · A5</text>
+<line x1="330" y1="507" x2="462" y2="510" class="jw gnd"/>
+<circle cx="462" cy="510" r="3.4" class="end gnd"/>
+<line x1="330" y1="493" x2="512" y2="312" class="jw swb"/>
+<circle cx="512" cy="312" r="3.4" class="end swb"/>
+<line x1="330" y1="500" x2="512" y2="294" class="jw sig"/>
+<circle cx="512" cy="294" r="3.4" class="end sig"/>
+<rect x="250" y="574" width="80" height="32" rx="3" class="wpcb"/>
+<line x1="256" y1="580.0" x2="318" y2="580.0" class="trace"/>
+<line x1="256" y1="586.5" x2="318" y2="586.5" class="trace"/>
+<line x1="256" y1="593.0" x2="318" y2="593.0" class="trace"/>
+<line x1="256" y1="599.5" x2="318" y2="599.5" class="trace"/>
+<text x="240" y="588" class="cl" text-anchor="end">Tanksensor</text>
+<text x="240" y="603" class="cs" text-anchor="end">Tank · D2</text>
+<line x1="330" y1="597" x2="462" y2="600" class="jw gnd"/>
+<circle cx="462" cy="600" r="3.4" class="end gnd"/>
+<line x1="330" y1="583" x2="512" y2="384" class="jw swb"/>
+<circle cx="512" cy="384" r="3.4" class="end swb"/>
+<line x1="330" y1="590" x2="512" y2="402" class="jw sig"/>
+<circle cx="512" cy="402" r="3.4" class="end sig"/>
+<rect x="842" y="115" width="66" height="34" rx="5" class="pumpb"/>
+<circle cx="928" cy="132" r="19" class="pumph"/>
+<path d="M940,120 q22,-6 30,-20 M940,144 q22,6 30,20" class="tube"/>
+<text x="980" y="130" class="cl" text-anchor="start">Pumpe 4</text>
+<text x="980" y="145" class="cs" text-anchor="start">Kaffee · D10</text>
+<line x1="842" y1="124" x2="724" y2="132" class="jw p5"/>
+<circle cx="724" cy="132" r="3.4" class="end p5"/>
+<line x1="842" y1="140" x2="742" y2="132" class="jw gnd"/>
+<circle cx="742" cy="132" r="3.4" class="end gnd"/>
+<line x1="842" y1="132" x2="692" y2="312" class="jw pmp"/>
+<circle cx="692" cy="312" r="3.4" class="end pmp"/>
+<rect x="842" y="205" width="66" height="34" rx="5" class="pumpb"/>
+<circle cx="928" cy="222" r="19" class="pumph"/>
+<path d="M940,210 q22,-6 30,-20 M940,234 q22,6 30,20" class="tube"/>
+<text x="980" y="220" class="cl" text-anchor="start">Pumpe 3</text>
+<text x="980" y="235" class="cs" text-anchor="start">Portulacaria · D9</text>
+<line x1="842" y1="214" x2="724" y2="222" class="jw p5"/>
+<circle cx="724" cy="222" r="3.4" class="end p5"/>
+<line x1="842" y1="230" x2="742" y2="222" class="jw gnd"/>
+<circle cx="742" cy="222" r="3.4" class="end gnd"/>
+<line x1="842" y1="222" x2="692" y2="330" class="jw pmp"/>
+<circle cx="692" cy="330" r="3.4" class="end pmp"/>
+<rect x="842" y="295" width="66" height="34" rx="5" class="pumpb"/>
+<circle cx="928" cy="312" r="19" class="pumph"/>
+<path d="M940,300 q22,-6 30,-20 M940,324 q22,6 30,20" class="tube"/>
+<text x="980" y="310" class="cl" text-anchor="start">Pumpe 2</text>
+<text x="980" y="325" class="cs" text-anchor="start">Ficus · D6</text>
+<line x1="842" y1="304" x2="724" y2="312" class="jw p5"/>
+<circle cx="724" cy="312" r="3.4" class="end p5"/>
+<line x1="842" y1="320" x2="742" y2="312" class="jw gnd"/>
+<circle cx="742" cy="312" r="3.4" class="end gnd"/>
+<line x1="842" y1="312" x2="692" y2="348" class="jw pmp"/>
+<circle cx="692" cy="348" r="3.4" class="end pmp"/>
+<rect x="842" y="385" width="66" height="34" rx="5" class="pumpb"/>
+<circle cx="928" cy="402" r="19" class="pumph"/>
+<path d="M940,390 q22,-6 30,-20 M940,414 q22,6 30,20" class="tube"/>
+<text x="980" y="400" class="cl" text-anchor="start">Pumpe 1</text>
+<text x="980" y="415" class="cs" text-anchor="start">Granatapfel · D5</text>
+<line x1="842" y1="394" x2="724" y2="402" class="jw p5"/>
+<circle cx="724" cy="402" r="3.4" class="end p5"/>
+<line x1="842" y1="410" x2="742" y2="402" class="jw gnd"/>
+<circle cx="742" cy="402" r="3.4" class="end gnd"/>
+<line x1="842" y1="402" x2="692" y2="366" class="jw pmp"/>
+<circle cx="692" cy="366" r="3.4" class="end pmp"/>
+<rect x="842" y="474" width="76" height="52" rx="4" class="rtc"/>
+<circle cx="888" cy="500" r="15" class="coin"/>
+<text x="980" y="498" class="cl" text-anchor="start">Uhr DS3231</text>
+<text x="980" y="513" class="cs" text-anchor="start">SCL · SDA · 3,3 V</text>
+<line x1="842" y1="482" x2="692" y2="384" class="jw i2c"/>
+<circle cx="692" cy="384" r="3.4" class="end i2c"/>
+<line x1="842" y1="494" x2="692" y2="402" class="jw i2c"/>
+<circle cx="692" cy="402" r="3.4" class="end i2c"/>
+<line x1="842" y1="506" x2="692" y2="510" class="jw pwr"/>
+<circle cx="692" cy="510" r="3.4" class="end pwr"/>
+<line x1="842" y1="518" x2="742" y2="510" class="jw gnd"/>
+<circle cx="742" cy="510" r="3.4" class="end gnd"/>
+<path d="M480,510 Q550.0,500.0 620,510" class="jw pwr"/>
+<circle cx="620" cy="510" r="3.4" class="end pwr"/>
+<text x="548" y="498" class="tiny halo" text-anchor="middle">3,3 V für die Uhr</text>
+<path d="M462,582 Q602.0,596.0 742,582" class="jw gnd"/>
+<circle cx="742" cy="582" r="3.4" class="end gnd"/>
+<text x="602" y="608" class="tiny halo" text-anchor="middle">GND-Brücke</text>
+<rect x="912" y="580" width="80" height="40" rx="6" class="psub"/>
+<path d="M912,600 H882" class="cable"/>
+<rect x="856" y="587" width="28" height="26" rx="3" class="jack"/>
+<text x="952" y="604" class="psut" text-anchor="middle">5 V</text>
+<text x="998" y="598" class="cl" text-anchor="start">Netzteil</text>
+<text x="998" y="613" class="cs" text-anchor="start">mit DC-Buchse</text>
+<line x1="856" y1="594" x2="724" y2="600" class="jw p5"/>
+<circle cx="724" cy="600" r="3.4" class="end p5"/>
+<line x1="856" y1="606" x2="742" y2="618" class="jw gnd"/>
+<circle cx="742" cy="618" r="3.4" class="end gnd"/></svg></div>
+    <figcaption>Das Steckbrett liegt hochkant vor dir, der Feather steckt längs darauf. Seine USB-Buchse zeigt zur <b>schmalen Kante</b> des Steckbretts, also zu Reihe 1. Die Pins links stecken in Spalte b, die rechts in Spalte h; frei bleiben links Spalte a, rechts die Spalten i und j. Dort kommen die Kabel hin. Plus- und Minus-Schienen erkennst du an der roten und blauen Linie auf deinem Steckbrett.</figcaption>
+  </figure>
+
+  <h2>Der Schaltplan dazu</h2>
+  <p class="lead" style="font-size:16px">Dasselbe als Plan, ohne Steckbrett: welches Bauteil an welchen Pin kommt.</p>
+
+  <figure>
+    <div class="sheet"><svg viewBox="0 72 1164 952" role="img" aria-label="Verkabelung: Sensoren links am Feather mit 3,3 V, Pumpen rechts mit 5 V vom Netzteil, alle GND verbunden"><line x1="40" y1="194" x2="40" y2="872" class="w pwr"/>
+<line x1="72" y1="282" x2="72" y2="912" class="w gnd"/>
+<line x1="1092" y1="582" x2="1092" y2="952" class="w p5"/>
+<line x1="1124" y1="598" x2="1124" y2="952" class="w gnd"/>
+<text x="40" y="118" class="rl" text-anchor="middle">3,3 V</text>
+<text x="76" y="118" class="rl" text-anchor="middle">GND</text>
+<text x="1088" y="118" class="rl" text-anchor="middle">5 V</text>
+<text x="1128" y="118" class="rl" text-anchor="middle">GND</text>
+<text x="56" y="100" class="rs" text-anchor="middle">linke Schienen</text>
+<text x="1108" y="100" class="rs" text-anchor="middle">rechte Schienen</text>
+<line x1="40" y1="126" x2="40" y2="194" class="w ghost"/>
+<line x1="72" y1="126" x2="72" y2="282" class="w ghost"/>
+<line x1="1092" y1="126" x2="1092" y2="582" class="w ghost"/>
+<line x1="1124" y1="126" x2="1124" y2="582" class="w ghost"/>
+<line x1="40" y1="194" x2="520" y2="194" class="w pwr"/>
+<circle cx="40" cy="194" r="3.6" class="dot"/>
+<line x1="72" y1="282" x2="520" y2="282" class="w gnd"/>
+<circle cx="72" cy="282" r="3.6" class="dot"/>
+<rect x="528" y="114" width="124" height="732" rx="12" class="pcb"/>
+<rect x="568.0" y="98" width="44" height="26" rx="4" class="usb"/>
+<text x="590.0" y="88" class="rs" text-anchor="middle">USB-Kabel zum Ladegerät</text>
+<text x="600.0" y="222" class="ft" text-anchor="middle">Feather</text>
+<text x="590.0" y="840" class="fs" text-anchor="middle">Antenne</text>
+<circle cx="528" cy="150" r="5" class="pin"/>
+<text x="540" y="154" class="pl" text-anchor="start">RST</text>
+<circle cx="528" cy="194" r="5" class="pin on"/>
+<text x="540" y="198" class="pl on" text-anchor="start">3V</text>
+<circle cx="528" cy="238" r="5" class="pin"/>
+<text x="540" y="242" class="pl" text-anchor="start">AREF</text>
+<circle cx="528" cy="282" r="5" class="pin on"/>
+<text x="540" y="286" class="pl on" text-anchor="start">GND</text>
+<circle cx="528" cy="326" r="5" class="pin on"/>
+<text x="540" y="330" class="pl on" text-anchor="start">A0</text>
+<circle cx="528" cy="370" r="5" class="pin on"/>
+<text x="540" y="374" class="pl on" text-anchor="start">A1</text>
+<circle cx="528" cy="414" r="5" class="pin on"/>
+<text x="540" y="418" class="pl on" text-anchor="start">A2</text>
+<circle cx="528" cy="458" r="5" class="pin on"/>
+<text x="540" y="462" class="pl on" text-anchor="start">A3</text>
+<circle cx="528" cy="502" r="5" class="pin on"/>
+<text x="540" y="506" class="pl on" text-anchor="start">A4</text>
+<circle cx="528" cy="546" r="5" class="pin on"/>
+<text x="540" y="550" class="pl on" text-anchor="start">A5</text>
+<circle cx="528" cy="590" r="5" class="pin on"/>
+<text x="540" y="594" class="pl on" text-anchor="start">SCK</text>
+<circle cx="528" cy="634" r="5" class="pin"/>
+<text x="540" y="638" class="pl" text-anchor="start">MO</text>
+<circle cx="528" cy="678" r="5" class="pin"/>
+<text x="540" y="682" class="pl" text-anchor="start">MI</text>
+<circle cx="528" cy="722" r="5" class="pin"/>
+<text x="540" y="726" class="pl" text-anchor="start">RX</text>
+<circle cx="528" cy="766" r="5" class="pin on"/>
+<text x="540" y="770" class="pl on" text-anchor="start">TX</text>
+<circle cx="528" cy="810" r="5" class="pin on"/>
+<text x="540" y="814" class="pl on" text-anchor="start">D2</text>
+<circle cx="652" cy="326" r="5" class="pin"/>
+<text x="640" y="330" class="pl" text-anchor="end">BAT</text>
+<circle cx="652" cy="370" r="5" class="pin"/>
+<text x="640" y="374" class="pl" text-anchor="end">EN</text>
+<circle cx="652" cy="414" r="5" class="pin"/>
+<text x="640" y="418" class="pl" text-anchor="end">USB</text>
+<circle cx="652" cy="458" r="5" class="pin"/>
+<text x="640" y="462" class="pl" text-anchor="end">D13</text>
+<circle cx="652" cy="502" r="5" class="pin"/>
+<text x="640" y="506" class="pl" text-anchor="end">D12</text>
+<circle cx="652" cy="546" r="5" class="pin"/>
+<text x="640" y="550" class="pl" text-anchor="end">D11</text>
+<circle cx="652" cy="590" r="5" class="pin on"/>
+<text x="640" y="594" class="pl on" text-anchor="end">D10</text>
+<circle cx="652" cy="634" r="5" class="pin on"/>
+<text x="640" y="638" class="pl on" text-anchor="end">D9</text>
+<circle cx="652" cy="678" r="5" class="pin on"/>
+<text x="640" y="682" class="pl on" text-anchor="end">D6</text>
+<circle cx="652" cy="722" r="5" class="pin on"/>
+<text x="640" y="726" class="pl on" text-anchor="end">D5</text>
+<circle cx="652" cy="766" r="5" class="pin on"/>
+<text x="640" y="770" class="pl on" text-anchor="end">SCL</text>
+<circle cx="652" cy="810" r="5" class="pin on"/>
+<text x="640" y="814" class="pl on" text-anchor="end">SDA</text>
+<text x="670" y="418" class="rs" text-anchor="start">frei lassen</text>
+<rect x="196" y="307" width="208" height="38" rx="7" class="box"/>
+<text x="300.0" y="324.0" class="bt" text-anchor="middle">Bodensensor 1</text>
+<text x="300.0" y="338.0" class="bs" text-anchor="middle">Granatapfel</text>
+<line x1="404" y1="326" x2="523" y2="326" class="w sig"/>
+<text x="410" y="321" class="lt" text-anchor="start">S</text>
+<line x1="72" y1="335" x2="196" y2="335" class="w gnd"/>
+<circle cx="72" cy="335" r="3.6" class="dot"/>
+<text x="190" y="347" class="lt" text-anchor="end">−</text>
+<line x1="40" y1="317" x2="196" y2="317" class="w pwr"/>
+<circle cx="40" cy="317" r="3.6" class="dot"/>
+<text x="190" y="313" class="lt" text-anchor="end">+</text>
+<rect x="196" y="351" width="208" height="38" rx="7" class="box"/>
+<text x="300.0" y="368.0" class="bt" text-anchor="middle">Bodensensor 2</text>
+<text x="300.0" y="382.0" class="bs" text-anchor="middle">Ficus</text>
+<line x1="404" y1="370" x2="523" y2="370" class="w sig"/>
+<text x="410" y="365" class="lt" text-anchor="start">S</text>
+<line x1="72" y1="379" x2="196" y2="379" class="w gnd"/>
+<circle cx="72" cy="379" r="3.6" class="dot"/>
+<text x="190" y="391" class="lt" text-anchor="end">−</text>
+<line x1="40" y1="361" x2="196" y2="361" class="w pwr"/>
+<circle cx="40" cy="361" r="3.6" class="dot"/>
+<text x="190" y="357" class="lt" text-anchor="end">+</text>
+<rect x="196" y="395" width="208" height="38" rx="7" class="box"/>
+<text x="300.0" y="412.0" class="bt" text-anchor="middle">Bodensensor 3</text>
+<text x="300.0" y="426.0" class="bs" text-anchor="middle">Portulacaria</text>
+<line x1="404" y1="414" x2="523" y2="414" class="w sig"/>
+<text x="410" y="409" class="lt" text-anchor="start">S</text>
+<line x1="72" y1="423" x2="196" y2="423" class="w gnd"/>
+<circle cx="72" cy="423" r="3.6" class="dot"/>
+<text x="190" y="435" class="lt" text-anchor="end">−</text>
+<line x1="40" y1="405" x2="196" y2="405" class="w pwr"/>
+<circle cx="40" cy="405" r="3.6" class="dot"/>
+<text x="190" y="401" class="lt" text-anchor="end">+</text>
+<rect x="196" y="439" width="208" height="38" rx="7" class="box"/>
+<text x="300.0" y="456.0" class="bt" text-anchor="middle">Bodensensor 4</text>
+<text x="300.0" y="470.0" class="bs" text-anchor="middle">Kaffee</text>
+<line x1="404" y1="458" x2="523" y2="458" class="w sig"/>
+<text x="410" y="453" class="lt" text-anchor="start">S</text>
+<line x1="72" y1="467" x2="196" y2="467" class="w gnd"/>
+<circle cx="72" cy="467" r="3.6" class="dot"/>
+<text x="190" y="479" class="lt" text-anchor="end">−</text>
+<line x1="40" y1="449" x2="196" y2="449" class="w pwr"/>
+<circle cx="40" cy="449" r="3.6" class="dot"/>
+<text x="190" y="445" class="lt" text-anchor="end">+</text>
+<rect x="196" y="483" width="208" height="38" rx="7" class="box"/>
+<text x="300.0" y="500.0" class="bt" text-anchor="middle">Bodensensor 5</text>
+<text x="300.0" y="514.0" class="bs" text-anchor="middle">Anzucht</text>
+<line x1="404" y1="502" x2="523" y2="502" class="w sig"/>
+<text x="410" y="497" class="lt" text-anchor="start">S</text>
+<line x1="72" y1="511" x2="196" y2="511" class="w gnd"/>
+<circle cx="72" cy="511" r="3.6" class="dot"/>
+<text x="190" y="523" class="lt" text-anchor="end">−</text>
+<line x1="40" y1="493" x2="196" y2="493" class="w pwr"/>
+<circle cx="40" cy="493" r="3.6" class="dot"/>
+<text x="190" y="489" class="lt" text-anchor="end">+</text>
+<rect x="196" y="527" width="208" height="38" rx="7" class="box"/>
+<text x="300.0" y="544.0" class="bt" text-anchor="middle">Lecksensor</text>
+<text x="300.0" y="558.0" class="bs" text-anchor="middle">in der Wanne</text>
+<line x1="404" y1="546" x2="523" y2="546" class="w sig"/>
+<text x="410" y="541" class="lt" text-anchor="start">S</text>
+<line x1="72" y1="555" x2="196" y2="555" class="w gnd"/>
+<circle cx="72" cy="555" r="3.6" class="dot"/>
+<text x="190" y="567" class="lt" text-anchor="end">−</text>
+<polyline points="404,556 476,556 476,590 523,590" class="w sw"/>
+<text x="426" y="570" class="lt" text-anchor="start">+</text>
+<rect x="196" y="791" width="208" height="38" rx="7" class="box"/>
+<text x="300.0" y="808.0" class="bt" text-anchor="middle">Tanksensor</text>
+<text x="300.0" y="822.0" class="bs" text-anchor="middle">im Tank, unten</text>
+<line x1="404" y1="810" x2="523" y2="810" class="w sig"/>
+<text x="410" y="805" class="lt" text-anchor="start">S</text>
+<line x1="72" y1="819" x2="196" y2="819" class="w gnd"/>
+<circle cx="72" cy="819" r="3.6" class="dot"/>
+<text x="190" y="831" class="lt" text-anchor="end">−</text>
+<polyline points="404,800 476,800 476,766 523,766" class="w sw"/>
+<text x="426" y="795" class="lt" text-anchor="start">+</text>
+<rect x="782" y="571" width="230" height="38" rx="7" class="box pump"/>
+<text x="897.0" y="588.0" class="bt" text-anchor="middle">Pumpe 4</text>
+<text x="897.0" y="602.0" class="bs" text-anchor="middle">Kaffee</text>
+<line x1="657" y1="590" x2="782" y2="590" class="w pmp"/>
+<text x="776" y="585" class="lt" text-anchor="end">S</text>
+<line x1="1012" y1="581" x2="1092" y2="581" class="w p5"/>
+<circle cx="1092" cy="581" r="3.6" class="dot"/>
+<line x1="1012" y1="599" x2="1124" y2="599" class="w gnd"/>
+<circle cx="1124" cy="599" r="3.6" class="dot"/>
+<text x="1018" y="577" class="lt" text-anchor="start">+</text>
+<text x="1018" y="611" class="lt" text-anchor="start">−</text>
+<rect x="782" y="615" width="230" height="38" rx="7" class="box pump"/>
+<text x="897.0" y="632.0" class="bt" text-anchor="middle">Pumpe 3</text>
+<text x="897.0" y="646.0" class="bs" text-anchor="middle">Portulacaria</text>
+<line x1="657" y1="634" x2="782" y2="634" class="w pmp"/>
+<text x="776" y="629" class="lt" text-anchor="end">S</text>
+<line x1="1012" y1="625" x2="1092" y2="625" class="w p5"/>
+<circle cx="1092" cy="625" r="3.6" class="dot"/>
+<line x1="1012" y1="643" x2="1124" y2="643" class="w gnd"/>
+<circle cx="1124" cy="643" r="3.6" class="dot"/>
+<text x="1018" y="621" class="lt" text-anchor="start">+</text>
+<text x="1018" y="655" class="lt" text-anchor="start">−</text>
+<rect x="782" y="659" width="230" height="38" rx="7" class="box pump"/>
+<text x="897.0" y="676.0" class="bt" text-anchor="middle">Pumpe 2</text>
+<text x="897.0" y="690.0" class="bs" text-anchor="middle">Ficus</text>
+<line x1="657" y1="678" x2="782" y2="678" class="w pmp"/>
+<text x="776" y="673" class="lt" text-anchor="end">S</text>
+<line x1="1012" y1="669" x2="1092" y2="669" class="w p5"/>
+<circle cx="1092" cy="669" r="3.6" class="dot"/>
+<line x1="1012" y1="687" x2="1124" y2="687" class="w gnd"/>
+<circle cx="1124" cy="687" r="3.6" class="dot"/>
+<text x="1018" y="665" class="lt" text-anchor="start">+</text>
+<text x="1018" y="699" class="lt" text-anchor="start">−</text>
+<rect x="782" y="703" width="230" height="38" rx="7" class="box pump"/>
+<text x="897.0" y="720.0" class="bt" text-anchor="middle">Pumpe 1</text>
+<text x="897.0" y="734.0" class="bs" text-anchor="middle">Granatapfel</text>
+<line x1="657" y1="722" x2="782" y2="722" class="w pmp"/>
+<text x="776" y="717" class="lt" text-anchor="end">S</text>
+<line x1="1012" y1="713" x2="1092" y2="713" class="w p5"/>
+<circle cx="1092" cy="713" r="3.6" class="dot"/>
+<line x1="1012" y1="731" x2="1124" y2="731" class="w gnd"/>
+<circle cx="1124" cy="731" r="3.6" class="dot"/>
+<text x="1018" y="709" class="lt" text-anchor="start">+</text>
+<text x="1018" y="743" class="lt" text-anchor="start">−</text>
+<rect x="782" y="747" width="230" height="82" rx="7" class="box clock"/>
+<text x="897.0" y="786.0" class="bt" text-anchor="middle">Uhr DS3231</text>
+<text x="897.0" y="800.0" class="bs" text-anchor="middle">Knopfzelle CR2032</text>
+<line x1="657" y1="766" x2="782" y2="766" class="w i2c"/>
+<text x="776" y="761" class="lt" text-anchor="end">SCL</text>
+<line x1="657" y1="810" x2="782" y2="810" class="w i2c"/>
+<text x="776" y="805" class="lt" text-anchor="end">SDA</text>
+<line x1="1012" y1="788.0" x2="1124" y2="788.0" class="w gnd"/>
+<circle cx="1124" cy="788.0" r="3.6" class="dot"/>
+<text x="1018" y="783.0" class="lt" text-anchor="start">−</text>
+<polyline points="897.0,829 897.0,872 40,872" class="w pwr"/>
+<circle cx="40" cy="872" r="3.6" class="dot"/>
+<text x="903.0" y="846" class="lt" text-anchor="start">VCC</text>
+<polyline points="72,912 1124,912" class="w gnd"/>
+<circle cx="72" cy="912" r="3.6" class="dot"/>
+<circle cx="1124" cy="912" r="3.6" class="dot"/>
+<text x="300" y="904" class="rs" text-anchor="start">Brücke: beide GND-Schienen verbinden</text>
+<rect x="816" y="946" width="244" height="46" rx="7" class="box psu"/>
+<text x="938.0" y="967.0" class="bt" text-anchor="middle">Netzteil 5 V / 5 A</text>
+<text x="938.0" y="981.0" class="bs" text-anchor="middle">über DC-Buchse mit Schraubklemmen</text>
+<polyline points="1060,960 1092,960 1092,952" class="w p5"/>
+<polyline points="1060,978 1124,978 1124,952" class="w gnd"/>
+<circle cx="1092" cy="952" r="3.6" class="dot"/>
+<circle cx="1124" cy="952" r="3.6" class="dot"/></svg></div>
+    <ul class="legend">
+      <li><i style="background:var(--p3)"></i>3,3 V vom Feather</li>
+      <li><i style="background:var(--p5)"></i>5 V vom Netzteil, nur Pumpen</li>
+      <li><i style="background:var(--ink)"></i>GND, alles verbunden</li>
+      <li><i style="background:var(--sig)"></i>Sensor-Signal</li>
+      <li><i style="background:var(--pmp)"></i>Pumpen-Signal</li>
+      <li><i style="background:var(--sw)"></i>Strom nur beim Messen</li>
+      <li><i style="background:var(--i2c)"></i>Uhr (I²C)</li>
+    </ul>
+    <figcaption>Ansicht von oben, USB-Buchse oben. Punkte sind Verbindungen; Linien, die sich ohne Punkt kreuzen, sind nicht verbunden. Geh beim Stecken nach der Beschriftung auf der Platine, nicht nach der Lage im Bild. Auf dem Handy lässt sich das Blatt seitlich schieben.</figcaption>
+  </figure>
+
+  <div class="col">
+  <h2>So steckst du es zusammen</h2>
+  <ol class="steps">
+    <li><b>Alles stromlos.</b> USB-Kabel und Netzteil ausstecken, solange du steckst.</li>
+    <li><b>Feather aufs Steckbrett:</b> Steckbrett hochkant vor dich legen. Den Feather längs über die Mittelrille stecken, die USB-Buchse zeigt nach oben zur schmalen Kante. Die linke Stiftreihe (RST, 3V … A0–A5 … D2) in Spalte b, Reihen 3–18; die rechte (BAT … SDA) in Spalte h. Fest und gerade eindrücken.</li>
+    <li><b>Schienen festlegen.</b> Links: Plus-Schiene = 3,3 V, Minus-Schiene = GND. Rechts: Plus-Schiene = 5 V, Minus-Schiene = GND. Die rechte Plus-Schiene mit Klebeband markieren, damit dort nie ein Sensor landet.</li>
+    <li><b>Feather an die linken Schienen:</b> ein Kabel von Spalte a neben Pin <code>3V</code> zur linken Plus-Schiene, eines von Spalte a neben <code>GND</code> zur linken Minus-Schiene. Ein Kabel in derselben Reihe wie ein Pin ist mit diesem Pin verbunden.</li>
+    <li><b>GND-Brücke:</b> unterhalb des Feathers ein Kabel quer von der linken zur rechten Minus-Schiene. Haben die Schienen in der Mitte des Steckbretts eine Lücke (rote oder blaue Linie unterbrochen), diese ebenfalls überbrücken.</li>
+    <li><b>Bodensensoren 1–5:</b> Jeder hat vier Drähte. Rot an die linke Plus-Schiene, beide schwarzen an die linke Minus-Schiene (der einzelne schwarze ist eine zweite Masse), gelb ist das Signal und kommt in Spalte a neben <code>A0</code> bis <code>A4</code>. Die Sensoren erst einmal im Trockenen liegen lassen.</li>
+    <li><b>Leck- und Tanksensor:</b> <code>−</code> an linke Minus-Schiene, <code>S</code> neben <code>A5</code> (Leck) und <code>D2</code> (Tank). <code>+</code> kommt nicht an die Schiene, sondern neben <code>SCK</code> (Leck) und <code>TX</code> (Tank). So bekommen sie nur beim Messen Strom und rosten nicht innert Tagen weg.</li>
+    <li><b>Uhr DS3231:</b> Knopfzelle einsetzen. <code>SCL</code> und <code>SDA</code> in Spalte j neben die gleichnamigen Pins, <code>GND</code> an die rechte Minus-Schiene. Für <code>VCC</code> braucht es 3,3 V auf der rechten Seite: ein Kabel von der linken Plus-Schiene in Reihe 24, Spalte f; dann <code>VCC</code> in Reihe 24, Spalte j. Heissen die Anschlüsse <code>+ D C NC −</code>: D ist SDA, C ist SCL.</li>
+    <li><b>Pumpen 1–4:</b> rot an rechte Plus-Schiene (5 V), schwarz an rechte Minus-Schiene, Signal in Spalte j neben <code>D5</code> (Pumpe 1), <code>D6</code>, <code>D9</code>, <code>D10</code> (Pumpe 4). Schläuche noch nicht ins Wasser.</li>
+    <li><b>Netzteil:</b> in die Schraubklemmen der DC-Buchse je ein Steckkabel klemmen, <code>+</code> an rechte Plus-, <code>−</code> an rechte Minus-Schiene. Auf der Buchse ist aufgedruckt, welche Klemme Plus ist.</li>
+    <li><b>Kontrolle, dann Strom.</b> Prüfen, dass kein Kabel von der 5-V-Schiene zur linken Seite führt. Dann zuerst USB, danach das Netzteil einstecken.</li>
+  </ol>
+
+  <div class="warn">
+    <p><b>Damit nichts kaputtgeht:</b> Sensoren und Uhr nie an 5 V, sonst bekommt der Feather an A0–A5 mehr Spannung, als er verträgt. Das Netzteil nie an den Pin <code>USB</code> oder <code>3V</code> des Feathers, solange er per USB an einem Computer hängt. Das Steckbrett höher stellen als den Tank und ausserhalb der Wanne.</p>
+  </div>
+
+  <h2>Alle Verbindungen</h2>
+  <p>Bei den DFRobot-Teilen ist rot Plus und schwarz Minus. Das Signal ist bei den Bodensensoren gelb, bei den Pumpen grün oder blau; im Zweifel gilt die Beschriftung auf der Platine. Die Bodensensoren haben zwei schwarze Drähte, beide kommen an GND. Passt ein Kabelende nicht ins Steckbrett, verlängere es mit einem Stecker-Stecker- oder Stecker-Buchse-Kabel.</p>
+  <table class="stack">
+    <thead><tr><th>Bauteil</th><th>Plus</th><th>Minus</th><th>Signal</th></tr></thead>
+    <tbody>
+      <tr><td>Feather</td><td>3V → linke Plus-Schiene</td><td>GND → linke Minus-Schiene</td><td>USB-Buchse → Ladegerät</td></tr>
+      <tr><td>Bodensensor 1, Granatapfel</td><td>3,3 V</td><td>GND</td><td>A0</td></tr>
+      <tr><td>Bodensensor 2, Ficus</td><td>3,3 V</td><td>GND</td><td>A1</td></tr>
+      <tr><td>Bodensensor 3, Portulacaria</td><td>3,3 V</td><td>GND</td><td>A2</td></tr>
+      <tr><td>Bodensensor 4, Kaffee</td><td>3,3 V</td><td>GND</td><td>A3</td></tr>
+      <tr><td>Bodensensor 5, Anzucht</td><td>3,3 V</td><td>GND</td><td>A4</td></tr>
+      <tr><td>Lecksensor</td><td>SCK</td><td>GND</td><td>A5</td></tr>
+      <tr><td>Tanksensor</td><td>TX</td><td>GND</td><td>D2</td></tr>
+      <tr><td>Uhr DS3231</td><td>3,3 V (über Reihe 24)</td><td>GND</td><td>SDA → SDA, SCL → SCL</td></tr>
+      <tr><td>Pumpe 1, Granatapfel</td><td>5 V</td><td>GND</td><td>D5</td></tr>
+      <tr><td>Pumpe 2, Ficus</td><td>5 V</td><td>GND</td><td>D6</td></tr>
+      <tr><td>Pumpe 3, Portulacaria</td><td>5 V</td><td>GND</td><td>D9</td></tr>
+      <tr><td>Pumpe 4, Kaffee</td><td>5 V</td><td>GND</td><td>D10</td></tr>
+      <tr><td>Netzteil 5 V</td><td>rechte Plus-Schiene</td><td>rechte Minus-Schiene</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Und dann?</h2>
+  <p>Die Firmware auf dem Feather misst bis jetzt nur Temperatur und Luftfeuchte. Sensoren und Pumpen zeigen erst etwas, wenn ein Testprogramm aufgespielt ist, das sie einzeln ausliest und jede Pumpe ein paar Sekunden laufen lässt. Damit werden auch die Bodensensoren geeicht (Wert in der Luft, Wert im Wasserglas) und die Pumpmenge pro Sekunde gemessen.</p>
+  </div>
+</div></main>
+</body>
+</html>

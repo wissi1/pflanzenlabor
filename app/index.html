@@ -25,11 +25,17 @@
 
   <nav class="tabs" role="tablist">
     <button role="tab" data-view="klima" aria-selected="true">Klima</button>
-    <button role="tab" data-view="pflanzen" aria-selected="false">Pflanzen</button>
     <button role="tab" data-view="wasser" aria-selected="false">Bewässerung</button>
+    <button role="tab" data-view="bauteile" aria-selected="false">Bauteile</button>
+    <button role="tab" data-view="pflanzen" aria-selected="false">Pflanzen</button>
     <button role="tab" data-view="kamera" aria-selected="false">Kamera</button>
     <button role="tab" data-view="einstellungen" aria-selected="false">Einstellungen</button>
   </nav>
+
+  <div id="pump-bar" class="pumpbar" hidden>
+    <span id="pump-text">Pumpe läuft</span>
+    <button class="btn stop" id="pump-stop">Stopp</button>
+  </div>
 
   <main>
     <!-- ================= KLIMA ================= -->
@@ -92,7 +98,7 @@
     <section id="view-pflanzen" class="view" hidden>
       <div class="soon">
         <h2>Pflanzen</h2>
-        <p>Hier kommt pro Pflanze eine Karte: Name, Kennung (zum Beispiel GR-K01-B), Linie Zimmerpflanze oder Bonsai, Fotos und Notizen.</p>
+        <p>Später kommt hier pro Pflanze eine Karte: Name, Kennung (zum Beispiel GR-K01-B), Linie Zimmerpflanze oder Bonsai, Fotos und Notizen.</p>
         <ul>
           <li>Granatapfel 'Nana', GR-K01-B</li>
           <li>Ficus, FI-K01-B</li>
@@ -101,12 +107,139 @@
         </ul>
       </div>
     </section>
+    <!-- ================= BEWÄSSERUNG ================= -->
     <section id="view-wasser" class="view" hidden>
-      <div class="soon">
-        <h2>Bewässerung</h2>
-        <p>Sobald die Bodenfeuchtesensoren und Pumpen angeschlossen sind, zeigt diese Seite pro Topf die Feuchte-Kurve, wann gegossen wurde, den Tankstand und den Lecksensor. Schwelle, Menge und Pause stellst du hier pro Pflanze ein.</p>
+      <div class="note lab-none">
+        Diese Seite zeigt Töpfe, Tank und Lecksensor, sobald der Feather verbunden ist.
+        <button class="link sim-on">Ohne Feather ausprobieren</button>
+      </div>
+      <div class="note warn lab-alt" hidden>
+        Auf dem Feather läuft noch die reine Klima-Firmware. Für Sensoren und Pumpen
+        <code>firmware/Pflanzenlabor/Pflanzenlabor.ino</code> aufspielen.
+      </div>
+      <div class="note sim-note" hidden>
+        <b>Simulation</b>, kein echter Feather. Der Boden trocknet hier in Minuten. <button class="link sim-off">Simulation beenden</button>
+      </div>
+      <div class="note warn" id="lab-warn" hidden>
+        <span id="lab-warn-text"></span> <button class="link" id="entsperren">Bestätigen und freigeben</button>
+      </div>
+
+      <div class="lab-da" hidden>
+        <article class="card pad">
+          <div class="row nowrap">
+            <div>
+              <h3>Livebetrieb</h3>
+              <p class="muted" id="live-text">–</p>
+            </div>
+            <span class="spacer"></span>
+            <label class="switch" title="Automatisch giessen"><input type="checkbox" id="live-sw"><i></i></label>
+          </div>
+        </article>
+
+        <div id="toepfe" class="pots"></div>
+        <p class="muted" id="toepfe-rest"></p>
+
+        <div class="tiles two">
+          <article class="tile" id="tank-tile" data-level="none">
+            <h2>Wassertank</h2>
+            <div class="big small-big" id="tank-text">–</div>
+            <p class="sub" id="tank-sub"></p>
+          </article>
+          <article class="tile" id="leck-tile" data-level="none">
+            <h2>Lecksensor</h2>
+            <div class="big small-big" id="leck-text">–</div>
+            <p class="sub" id="leck-sub"></p>
+          </article>
+        </div>
+
+        <article class="card pad">
+          <header><h3>Giessprotokoll</h3><button class="link" id="log-neu">aktualisieren</button></header>
+          <ul class="log" id="log"><li class="muted">Noch nicht gegossen.</li></ul>
+        </article>
       </div>
     </section>
+
+    <!-- ================= BAUTEILE ================= -->
+    <section id="view-bauteile" class="view" hidden>
+      <div class="note lab-none">
+        Hier siehst du, welche Sensoren und Pumpen der Feather erkennt, und kannst jedes Bauteil testen.
+        Zuerst oben rechts verbinden. <button class="link sim-on">Ohne Feather ausprobieren</button>
+      </div>
+      <div class="note warn lab-alt" hidden>
+        Auf dem Feather läuft noch die reine Klima-Firmware. Für Sensoren und Pumpen
+        <code>firmware/Pflanzenlabor/Pflanzenlabor.ino</code> aufspielen.
+      </div>
+      <div class="note sim-note" hidden>
+        <b>Simulation</b>, kein echter Feather. <button class="link sim-off">Simulation beenden</button>
+      </div>
+
+      <div class="lab-da" hidden>
+        <article class="card pad">
+          <header><h3>Angeschlossene Bauteile</h3><button class="btn" id="messen">Alles neu messen</button></header>
+          <ul class="parts" id="parts"></ul>
+          <p class="muted">Der Schalter sagt dem Feather, ob ein Bauteil angeschlossen ist. Bodensensoren erkennt er selbst:
+            «kein Signal» heisst, am Eingang steckt nichts. Pumpen kann er nicht erkennen, darum der Test unten.</p>
+        </article>
+
+        <article class="card pad form">
+          <h3>Pumpe testen</h3>
+          <p class="muted">Schlauch ins Wasserglas, das andere Ende in den Messbecher. Netzteil eingesteckt?</p>
+          <div class="row">
+            <label>Pumpe <select id="pt-nr"></select></label>
+            <label>Sekunden <input type="number" id="pt-sek" min="1" max="60" value="10"></label>
+            <label class="check"><input type="checkbox" id="pt-rueck"> rückwärts</label>
+          </div>
+          <div class="row">
+            <button class="btn primary" id="pt-start">Start</button>
+            <button class="btn stop" id="pt-stop">Stopp</button>
+            <span class="muted" id="pt-info"></span>
+          </div>
+          <div class="row" id="pt-mess" hidden>
+            <label>Gepumpte Menge in ml <input type="number" id="pt-ml" min="1" max="500" step="0.5"></label>
+            <button class="btn" id="pt-speichern">Als Pumpleistung speichern</button>
+          </div>
+        </article>
+
+        <article class="card pad form">
+          <h3>Bodensensor eichen</h3>
+          <p class="muted">Fühler trocken abwischen und in die Luft halten, dann den Luft-Wert übernehmen.
+            Danach bis zur Linie ins Wasserglas, Wasser-Wert übernehmen.</p>
+          <div class="row">
+            <label>Sensor <select id="ei-nr"></select></label>
+            <span class="eich-wert"><b id="ei-mv">–</b> mV jetzt</span>
+          </div>
+          <div class="row">
+            <button class="btn" id="ei-trocken">Luft-Wert übernehmen</button>
+            <button class="btn" id="ei-nass">Wasser-Wert übernehmen</button>
+            <span class="muted" id="ei-info"></span>
+          </div>
+        </article>
+
+        <article class="card pad form">
+          <h3>Giessfenster und Uhr</h3>
+          <p class="muted">Im Livebetrieb giesst der Feather nur in diesem Zeitfenster, damit nachts keine Pumpe läuft.</p>
+          <div class="row">
+            <label>von <input type="number" id="gf-von" min="0" max="23"> Uhr</label>
+            <label>bis <input type="number" id="gf-bis" min="1" max="24"> Uhr</label>
+            <button class="btn" id="gf-speichern">Speichern</button>
+          </div>
+          <div class="row">
+            <span id="uhr-text" class="muted">Uhr: –</span>
+            <button class="btn" id="uhr-stellen">Uhr nach diesem Gerät stellen</button>
+          </div>
+        </article>
+
+        <article class="card pad form">
+          <h3>Diagnose</h3>
+          <div class="row">
+            <button class="btn" id="scan">I2C-Geräte suchen</button>
+            <span class="muted" id="fw-info"></span>
+          </div>
+          <ul class="parts" id="scan-list"></ul>
+        </article>
+      </div>
+    </section>
+
     <section id="view-kamera" class="view" hidden>
       <div class="soon">
         <h2>Kamera</h2>

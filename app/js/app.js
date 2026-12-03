@@ -2,6 +2,8 @@ import { Labor, bluetoothVerfuegbar } from './ble.js';
 import * as store from './store.js';
 import { LineChart } from './chart.js';
 import { demoSamples } from './demo.js';
+import * as labor from './lab.js';
+import { SimFeather } from './sim.js';
 
 const $ = (s) => document.querySelector(s);
 const H = 3600e3;
@@ -174,8 +176,30 @@ lab.addEventListener('status', (e) => {
   $('#status').textContent = STATUS[s] || s;
   $('#connect').textContent = s === 'getrennt' ? 'Verbinden' : 'Trennen';
   if (s === 'verbinden' && $('#sync-note').textContent.startsWith('Bluetooth-Auswahl')) syncNote('');
-  if (s === 'verbunden') sync();
+  if (s === 'verbunden') {
+    sync();
+    // Bewässerung und Bauteile: nur mit der Labor-Firmware
+    simBeenden();
+    if (lab.hatLabor) labor.verbunden(lab); else labor.alteFirmware();
+  }
+  if (s === 'getrennt' && !labor.istSimulation()) labor.getrennt();
 });
+
+// Simulation: Bewässerung und Bauteile ohne Feather ausprobieren
+let sim = null;
+function simBeenden() {
+  if (!sim) return;
+  sim.beenden(); sim = null;
+  labor.getrennt();
+}
+for (const b of document.querySelectorAll('.sim-on')) {
+  b.addEventListener('click', () => {
+    if (lab.connected) return;
+    sim = new SimFeather();
+    labor.verbunden(sim, true);
+  });
+}
+for (const b of document.querySelectorAll('.sim-off')) b.addEventListener('click', simBeenden);
 
 lab.addEventListener('live', (e) => {
   state.live = e.detail;

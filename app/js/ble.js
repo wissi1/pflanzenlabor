@@ -1,8 +1,9 @@
 // Bluetooth-Verbindung zum Feather (Web Bluetooth, läuft in Chrome und Edge).
-// Protokoll siehe firmware/PflanzenlaborKlima/PflanzenlaborKlima.ino
+// Protokoll siehe firmware/Pflanzenlabor/Pflanzenlabor.ino
+// Klima: live/ctrl/data (binär). Labor: befehl/antwort (Textzeilen, Antworten als JSON).
 
 const BASE = (n) => `7e1a000${n}-8c3b-4f0e-9a2d-6b8c1f00a1b2`;
-export const UUID = { svc: BASE(1), live: BASE(2), ctrl: BASE(3), data: BASE(4) };
+export const UUID = { svc: BASE(1), live: BASE(2), ctrl: BASE(3), data: BASE(4), rx: BASE(5), tx: BASE(6) };
 
 const T_NONE = -32768;
 const H_NONE = 0xffff;
@@ -25,6 +26,11 @@ export class Labor extends EventTarget {
     this.transfer = null;   // laufende Verlaufsübertragung
     this.queue = Promise.resolve();
     this.wantConnected = false;
+    this.hatLabor = false;  // Firmware kennt die Labor-Befehle (Sensoren, Pumpen)
+    this.pending = null;    // Befehl, der auf seine Antwort wartet
+    this.cmdId = 0;
+    this.text = '';
+    this.decoder = new TextDecoder();
   }
 
   get connected() { return !!this.device?.gatt?.connected; }
@@ -60,6 +66,7 @@ export class Labor extends EventTarget {
     this.device.__hooked = true;
     this.device.addEventListener('gattserverdisconnected', () => {
       this.failTransfer(new Error('Verbindung getrennt'));
+      this.pending?.reject(new Error('Verbindung getrennt'));
       this.emit('status', 'getrennt');
       if (this.wantConnected) this.retry(1);
     });
@@ -86,6 +93,18 @@ export class Labor extends EventTarget {
     await this.chr.data.startNotifications();
     this.chr.live.addEventListener('characteristicvaluechanged', (e) => this.onLive(e.target.value));
     await this.chr.live.startNotifications();
+
+    // Labor-Befehle: fehlen bei der alten Klima-Firmware
+    this.text = ''; this.decoder = new TextDecoder();
+    try {
+      this.chr.rx = await svc.getCharacteristic(UUID.rx);
+      this.chr.tx = await svc.getCharacteristic(UUID.tx);
+      this.chr.tx.addEventListener('characteristicvaluechanged', (e) => this.onText(e.target.value));
+      await this.chr.tx.startNotifications();
+      this.hatLabor = true;
+    } catch {
+      this.hatLabor = false; this.chr.rx = this.chr.tx = null;
+    }
 
     // Erst lesen, dann "verbunden" melden: Darauf startet der Abgleich mit
     // einem Schreibzugriff, und Android erlaubt nur einen GATT-Vorgang
@@ -178,6 +197,51 @@ export class Labor extends EventTarget {
     const p = this.queue.then(job, job);
     this.queue = p.catch(() => {});
     return p;
+  }
+
+  // ---------- Labor: Textzeilen ----------
+  // Eine Zeile kann über mehrere Pakete verteilt sein, auch mitten in einem Umlaut.
+  onText(dv) {
+    this.text += this.decoder.decode(dv, { stream: true });
+    let nl;
+    while ((nl = this.text.indexOf('\n')) >= 0) {
+      const line = this.text.slice(0, nl);
+      this.text = this.text.slice(nl + 1);
+      let o;
+      try { o = JSON.parse(line); } catch { continue; }
+      if (o.id != null && this.pending?.id === o.id) this.pending.resolve(o);
+      else if (o.id == null) this.emit('lab', o);
+    }
+  }
+
+  // Befehl senden und auf die Antwort mit derselben Nummer warten.
+  befehl(text, timeout = 6000) {
+    const job = () => new Promise((resolve, reject) => {
+      if (!this.connected || !this.chr.rx) return reject(new Error('Nicht verbunden'));
+      const id = (this.cmdId = (this.cmdId % 9999) + 1);
+      const done = (fn, v) => { clearTimeout(timer); this.pending = null; fn(v); };
+      const timer = setTimeout(() => done(reject, new Error('Keine Antwort vom Feather')), timeout);
+      this.pending = {
+        id,
+        resolve: (o) => (o.ok === 0 ? done(reject, new Error(o.fehler || 'abgelehnt')) : done(resolve, o)),
+        reject: (e) => done(reject, e),
+      };
+      this.chr.rx.writeValueWithResponse(new TextEncoder().encode(`#${id} ${text}`))
+        .catch((e) => this.pending?.id === id && done(reject, e));
+    });
+    const p = this.queue.then(job, job);
+    this.queue = p.catch(() => {});
+    return p;
+  }
+
+  // Stopp wartet nicht in der Schlange. Android erlaubt nur einen GATT-Vorgang
+  // gleichzeitig, darum bei "in progress" kurz warten und nochmals senden.
+  async stopp() {
+    for (let i = 0; i < 6; i++) {
+      if (!this.connected || !this.chr.rx) throw new Error('Nicht verbunden');
+      try { await this.chr.rx.writeValueWithResponse(new TextEncoder().encode('stopp')); return; }
+      catch (e) { if (i === 5) throw e; await new Promise((r) => setTimeout(r, 150)); }
+    }
   }
 
   info() { return this.request(0, 0, true); }
