@@ -47,6 +47,8 @@ Verkabelung: siehe Verkabelungsseite. Für den Test kommt vorübergehend `firmwa
 5. Leck- und Tanksensor mit einem nassen Finger oder im Wasserglas prüfen.
 6. `zeit 2026-12-03 18:45:00` (aktuelle Zeit) stellt die Uhr.
 
+Gemessene Werte und Stolpersteine: [`firmware/Bauteiltest/Messwerte.md`](firmware/Bauteiltest/Messwerte.md).
+
 ## 2. App starten
 
 Web Bluetooth braucht **Chrome oder Edge** und eine sichere Adresse (`https://` oder `localhost`).
