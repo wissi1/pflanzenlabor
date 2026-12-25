@@ -6,14 +6,23 @@ let dbp;
 
 function open() {
   dbp ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => {
+    const r = indexedDB.open(DB, 2);
+    r.onupgradeneeded = (e) => {
       const db = r.result;
-      const klima = db.createObjectStore('klima', { keyPath: 'k' });
-      klima.createIndex('t', 't');
-      db.createObjectStore('meta');
+      if (e.oldVersion < 1) {
+        const klima = db.createObjectStore('klima', { keyPath: 'k' });
+        klima.createIndex('t', 't');
+        db.createObjectStore('meta');
+      }
+      // Version 2: Bodenfeuchte, { t, topf: [{ nr, name, mv, p }] }
+      if (e.oldVersion < 2) db.createObjectStore('boden', { keyPath: 't' });
     };
-    r.onsuccess = () => resolve(r.result);
+    // Eine alte Version der App in einem anderen Tab hält die Datenbank fest.
+    r.onblocked = () => window.dispatchEvent(new Event('speicher-blockiert'));
+    r.onsuccess = () => {
+      r.result.onversionchange = () => r.result.close();
+      resolve(r.result);
+    };
     r.onerror = () => reject(r.error);
   });
   return dbp;
@@ -48,10 +57,29 @@ export async function count() {
   return req(db.transaction('klima').objectStore('klima').count());
 }
 
+// Bodenfeuchte: der Feather speichert sie nicht, sie liegt nur in der App.
+export async function addBoden(eintrag) {
+  const db = await open();
+  const tx = db.transaction('boden', 'readwrite');
+  tx.objectStore('boden').put(eintrag);
+  return done(tx);
+}
+
+export async function bodenRange(from = 0) {
+  const db = await open();
+  return req(db.transaction('boden').objectStore('boden').getAll(IDBKeyRange.lowerBound(from)));
+}
+
+export async function bodenCount() {
+  const db = await open();
+  return req(db.transaction('boden').objectStore('boden').count());
+}
+
 export async function clear() {
   const db = await open();
-  const tx = db.transaction(['klima', 'meta'], 'readwrite');
+  const tx = db.transaction(['klima', 'boden', 'meta'], 'readwrite');
   tx.objectStore('klima').clear();
+  tx.objectStore('boden').clear();
   tx.objectStore('meta').clear();
   return done(tx);
 }

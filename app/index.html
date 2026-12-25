@@ -157,6 +157,24 @@
           <ul class="log" id="log"><li class="muted">Noch nicht gegossen.</li></ul>
         </article>
       </div>
+
+      <h2>Verlauf der Bodenfeuchte</h2>
+      <div class="ranges" role="group" aria-label="Zeitraum">
+        <button data-range="6h">6 h</button>
+        <button data-range="24h">24 h</button>
+        <button data-range="7d">7 Tage</button>
+        <button data-range="30d">30 Tage</button>
+        <button data-range="all">Alles</button>
+      </div>
+      <article class="card">
+        <div id="boden-charts"></div>
+        <p class="muted" id="boden-leer">Noch keine Werte in diesem Zeitraum.</p>
+      </article>
+      <div class="row">
+        <span class="muted">Gespeichert wird bei jedem Verbinden und danach alle 5 Minuten, solange die App verbunden ist.</span>
+        <span class="spacer"></span>
+        <button class="btn" id="boden-export">CSV exportieren</button>
+      </div>
     </section>
 
     <!-- ================= BAUTEILE ================= -->
@@ -273,7 +291,7 @@
       </article>
       <article class="card form">
         <h3>Über</h3>
-        <p class="muted">Pflanzenlabor-App <span id="version">0.1</span>. Die Messwerte liegen nur auf diesem Gerät. Der Feather speichert 14 Tage, jedes Gerät holt beim Verbinden nach, was ihm fehlt.</p>
+        <p class="muted">Pflanzenlabor-App <span id="version">0.1</span>. Die Messwerte liegen nur auf diesem Gerät. Der Feather speichert das Klima 14 Tage lang, jedes Gerät holt beim Verbinden nach, was ihm fehlt. Die Bodenfeuchte speichert die App nur, während sie verbunden ist.</p>
       </article>
     </section>
   </main>

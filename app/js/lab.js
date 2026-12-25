@@ -23,7 +23,26 @@ const L = {
   restBis: 0,       // wann die laufende Pumpe fertig ist (ms)
   letzterTest: null, // { nr, sek } für die Pumpleistung
   statusAt: 0,
+  bodenAt: 0,       // wann die Bodenwerte zuletzt gespeichert wurden, 0 = in dieser Verbindung noch nie
 };
+
+// Bodenwerte zum Speichern: bei jedem Verbinden sofort, danach alle 5 Minuten.
+// Meldet { typ: 'werte' | 'toepfe', ... } an app.js. Die Simulation wird nie gespeichert.
+const BODEN_ALLE_MS = 300e3;
+export const boden = new EventTarget();
+
+function bodenMelden() {
+  const s = L.status, c = L.cfg;
+  if (!L.quelle || L.sim || !s || !c || Date.now() - L.bodenAt < BODEN_ALLE_MS) return;
+  const topf = [];
+  c.topf.forEach((t, i) => {
+    const b = s.boden[i];
+    if (t.sensor && b.sig === 1) topf.push({ nr: i + 1, name: name(t), mv: b.mv, p: b.p });
+  });
+  if (!topf.length) return;
+  L.bodenAt = Date.now();
+  boden.dispatchEvent(new CustomEvent('werte', { detail: { t: L.bodenAt, topf } }));
+}
 
 // ---------------- Meldungen ----------------
 let toastTimer;
@@ -66,10 +85,16 @@ function setStatus(s) {
   L.status = s; L.statusAt = Date.now();
   L.restBis = s.pumpe.nr ? Date.now() + s.pumpe.rest * 1000 : 0;
   aktualisieren();
+  bodenMelden();
 }
 
 function setCfg(c) {
   L.cfg = c;
+  if (L.quelle && !L.sim) {
+    boden.dispatchEvent(new CustomEvent('toepfe', {
+      detail: c.topf.map((t) => ({ name: name(t), trocken: t.trocken, nass: t.nass })),
+    }));
+  }
   aufbauen();
   aktualisieren();
 }
@@ -411,7 +436,7 @@ const beiLab = (e) => {
 // Der Feather (oder die Simulation) ist da: Einstellungen und Status holen.
 export async function verbunden(quelle, sim = false) {
   getrennt();
-  L.quelle = quelle; L.sim = sim;
+  L.quelle = quelle; L.sim = sim; L.bodenAt = 0;
   quelle.addEventListener('lab', beiLab);
   try {
     setCfg(await quelle.befehl('cfg'));

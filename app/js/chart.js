@@ -88,6 +88,7 @@ export class LineChart {
     if (!vis.length) { lo = o.empty[0]; hi = o.empty[1]; }
     if (o.warn != null && hi > o.warn - 4 && hi < o.warn + 10) hi = Math.max(hi, o.warn);
     if (hi - lo < o.minSpan) { const m = (hi + lo) / 2; lo = m - o.minSpan / 2; hi = m + o.minSpan / 2; }
+    if (o.fest) [lo, hi] = o.fest;   // feste Achse, z. B. 0 bis 100 %
     const step = niceStep(hi - lo, Math.max(2, Math.floor(ph / 40)));
     lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
 

@@ -19,6 +19,7 @@ const state = {
   syncing: false,
   boot: null,
   seq: 0,
+  toepfe: [],   // Name und Eichung pro Topf, auch ohne Verbindung bekannt
 };
 
 const lab = new Labor();
@@ -33,6 +34,84 @@ const chartH = new LineChart($('#chart-h'), {
   colorVar: '--hum', unit: '%', decimals: 0, minSpan: 10, band: [40, 65], warn: 65, warnLabel: '65 %', empty: [30, 80], onHover,
 });
 
+// ---------------- Bodenfeuchte ----------------
+// Gespeichert sind mV und %. Die Kurve rechnet aus mV mit der aktuellen Eichung,
+// damit sie nach einer neuen Eichung keinen Sprung macht.
+const bodenCharts = new Map();
+function bodenProzent(x) {
+  const e = state.toepfe[x.nr - 1];
+  if (!e || e.trocken - e.nass < 100) return x.p < 0 ? null : x.p;
+  return Math.max(0, Math.min(100, ((e.trocken - x.mv) / (e.trocken - e.nass)) * 100));
+}
+
+async function renderBoden() {
+  const now = Date.now(), span = RANGES[state.range];
+  const alle = await store.bodenRange(span === Infinity ? 0 : now - span);
+  const kurven = new Map();
+  for (const e of alle) {
+    for (const x of e.topf) {
+      if (!kurven.has(x.nr)) kurven.set(x.nr, { name: x.name, pts: [] });
+      const k = kurven.get(x.nr);
+      k.name = state.toepfe[x.nr - 1]?.name || x.name;
+      k.pts.push({ t: e.t, v: bodenProzent(x), mv: x.mv });
+    }
+  }
+  $('#boden-leer').hidden = kurven.size > 0;
+  for (const [nr, c] of bodenCharts) if (!kurven.has(nr)) { c.el.remove(); bodenCharts.delete(nr); }
+  const from = span === Infinity ? Math.min(alle[0]?.t ?? now, now - H) : now - span;
+  for (const nr of [...kurven.keys()].sort()) {
+    let c = bodenCharts.get(nr);
+    if (!c) {
+      const el = document.createElement('div');
+      el.innerHTML = '<header><h3></h3><span class="legend"></span></header><canvas class="chart"></canvas>';
+      c = { el };
+      bodenCharts.set(nr, c);
+    }
+    $('#boden-charts').append(c.el);   // hält die Reihenfolge nach Topfnummer
+    c.chart ??= new LineChart(c.el.querySelector('canvas'), {
+      colorVar: '--hum', unit: '%', decimals: 0, fest: [0, 100], empty: [0, 100],
+      onHover: (t) => { for (const o of bodenCharts.values()) o.chart.setHover(t); },
+    });
+    const k = kurven.get(nr), last = k.pts.at(-1);
+    c.el.querySelector('h3').textContent = k.name;
+    c.el.querySelector('.legend').textContent = `${last.mv} mV am ${new Date(last.t).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })}`;
+    // Boden trocknet langsam: Punkte auch über Tage ohne Verbindung verbinden
+    c.chart.set(k.pts, from, now, Infinity);
+  }
+}
+
+labor.boden.addEventListener('toepfe', async (e) => {
+  state.toepfe = e.detail;
+  await store.setMeta('toepfe', e.detail);
+  renderBoden();
+});
+labor.boden.addEventListener('werte', async (e) => {
+  try {
+    await store.addBoden(e.detail);
+    renderBoden(); renderCount();
+  } catch (err) { syncNote(`Bodenwerte nicht gespeichert: ${err.message}`); }
+});
+
+function csvSpeichern(lines, art) {
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(blob),
+    download: `pflanzenlabor-${art}-${new Date().toISOString().slice(0, 10)}.csv`,
+  });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$('#boden-export').addEventListener('click', async () => {
+  const lines = ['Zeit;Sensor;Topf;mV;Feuchte %'];
+  for (const e of await store.bodenRange(0)) {
+    for (const x of e.topf) {
+      lines.push(`${new Date(e.t).toLocaleString('sv-SE')};${x.nr};${x.name.replace(/;/g, ',')};${x.mv};${x.p < 0 ? '' : x.p}`);
+    }
+  }
+  csvSpeichern(lines, 'boden');
+});
+
 // ---------------- Daten laden und zeigen ----------------
 async function reload() {
   const span = RANGES[state.range];
@@ -43,6 +122,7 @@ async function reload() {
     state.samples = await store.range(span === Infinity ? 0 : now - span - INTERVAL_MS);
   }
   render();
+  renderBoden();
 }
 
 function series(key) {
@@ -123,11 +203,11 @@ function renderTiles(temp, hum) {
 }
 
 async function renderCount() {
-  const n = await store.count();
+  const n = await store.count(), nb = await store.bodenCount();
   const last = await store.getMeta('lastSync');
   const txt = `${n.toLocaleString('de-CH')} Messwerte gespeichert` + (last ? `, zuletzt abgeglichen ${new Date(last).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })}` : '');
   $('#count').textContent = state.demo ? 'Demo-Daten' : txt;
-  $('#data-info').textContent = txt + '.';
+  $('#data-info').textContent = `${txt}. Bodenfeuchte: ${nb.toLocaleString('de-CH')}-mal gespeichert.`;
 }
 
 // ---------------- Abgleich mit dem Feather ----------------
@@ -229,7 +309,7 @@ for (const b of document.querySelectorAll('.ranges button')) {
   b.addEventListener('click', () => {
     state.range = b.dataset.range;
     try { localStorage.setItem('range', state.range); } catch {}
-    for (const x of document.querySelectorAll('.ranges button')) x.classList.toggle('on', x === b);
+    for (const x of document.querySelectorAll('.ranges button')) x.classList.toggle('on', x.dataset.range === state.range);
     reload();
   });
 }
@@ -266,13 +346,7 @@ $('#export').addEventListener('click', async () => {
     const hum = s.hum == null ? '' : s.hum.toFixed(1);
     lines.push(`${t};${temp};${hum}`);
   }
-  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = Object.assign(document.createElement('a'), {
-    href: URL.createObjectURL(blob),
-    download: `pflanzenlabor-klima-${new Date().toISOString().slice(0, 10)}.csv`,
-  });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  csvSpeichern(lines, 'klima');
 });
 
 $('#resync').addEventListener('click', () => {
@@ -281,15 +355,19 @@ $('#resync').addEventListener('click', () => {
 });
 
 $('#wipe').addEventListener('click', async () => {
-  if (!confirm('Alle auf diesem Gerät gespeicherten Messwerte löschen? Der Feather hat die letzten 14 Tage noch und gibt sie beim nächsten Verbinden wieder.')) return;
+  if (!confirm('Alle auf diesem Gerät gespeicherten Messwerte löschen? Das Klima der letzten 14 Tage gibt der Feather beim nächsten Verbinden wieder. Die Bodenfeuchte ist danach weg.')) return;
   await store.clear();
   state.boot = null; state.seq = 0;
   await store.setMeta('offset', state.offset);
+  await store.setMeta('toepfe', state.toepfe);
   reload(); renderCount();
 });
 
 // ---------------- Start ----------------
+window.addEventListener('speicher-blockiert', () => syncNote('Die App ist noch in einem anderen Tab offen. Bitte dort schliessen, dann geht es hier weiter.'));
+
 async function start() {
+  state.toepfe = await store.getMeta('toepfe', []);
   state.offset = await store.getMeta('offset', 0);
   state.boot = await store.getMeta('boot', null);
   state.seq = await store.getMeta('seq', 0);

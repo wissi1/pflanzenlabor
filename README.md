@@ -15,6 +15,8 @@ pflanzenlabor/
 - Der Feather misst alle **10 Sekunden** Temperatur und Luftfeuchte mit dem eingebauten SHT-Sensor.
 - Alle **5 Minuten** speichert er den Mittelwert. Im Speicher haben **14 Tage** Platz.
 - Die App verbindet sich per **Bluetooth** (Web Bluetooth). Beim Verbinden holt sie nach, was ihr fehlt, und speichert alles im Browser.
+- Die **Bodenfeuchte** speichert die App bei jedem Verbinden und danach alle 5 Minuten, solange sie verbunden ist.
+  Der Feather selbst merkt sie sich nicht: Ohne Verbindung entsteht eine Lücke. Kurven und CSV auf der Seite *Bewässerung*.
 - Handy und PC speichern je ihre eigene Kopie. Weil der Feather 14 Tage hält, reicht es, wenn sich jedes Gerät ab und zu verbindet.
 - Ohne Verbindung zeigt die App die gespeicherten Kurven trotzdem an, auch offline.
 - Die blaue und die rote LED bleiben aus (Schlafzimmer). Die gelbe Lade-LED lässt sich nicht abschalten: Klebeband drüber.
@@ -126,7 +128,7 @@ Tipp: Den Feather nicht direkt unter die Pflanzenlampe legen, sondern seitlich a
 
 ## Wie die App wachsen soll
 
-1. Kurven der Bodenfeuchte pro Topf (heute zeigt die App nur den aktuellen Wert)
+1. Bodenfeuchte auch im Feather speichern, damit ohne Verbindung keine Lücken entstehen
 2. Verlauf im Flash des Feathers, damit er einen Stromausfall übersteht
 3. Lichtsensor für die Kontrolle, ob die Lampe brennt
 4. Pflanzenkarten und Kamera
