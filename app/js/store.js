@@ -70,6 +70,12 @@ export async function bodenRange(from = 0) {
   return req(db.transaction('boden').objectStore('boden').getAll(IDBKeyRange.lowerBound(from)));
 }
 
+export async function bodenLetzter() {
+  const db = await open();
+  const c = await req(db.transaction('boden').objectStore('boden').openCursor(null, 'prev'));
+  return c ? c.value : null;
+}
+
 export async function bodenCount() {
   const db = await open();
   return req(db.transaction('boden').objectStore('boden').count());

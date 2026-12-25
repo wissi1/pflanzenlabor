@@ -158,17 +158,19 @@
         </article>
       </div>
 
-      <h2>Verlauf der Bodenfeuchte</h2>
-      <div class="ranges" role="group" aria-label="Zeitraum">
-        <button data-range="6h">6 h</button>
-        <button data-range="24h">24 h</button>
-        <button data-range="7d">7 Tage</button>
-        <button data-range="30d">30 Tage</button>
-        <button data-range="all">Alles</button>
+      <h2>Bodenfeuchte</h2>
+      <div class="ranges" id="boden-ranges" role="group" aria-label="Ansicht">
+        <button data-boden="jetzt">Aktuell</button>
+        <button data-boden="6h">6 h</button>
+        <button data-boden="24h">24 h</button>
+        <button data-boden="7d">7 Tage</button>
+        <button data-boden="30d">30 Tage</button>
+        <button data-boden="all">Alles</button>
       </div>
       <article class="card">
+        <div id="boden-jetzt"></div>
         <div id="boden-charts"></div>
-        <p class="muted" id="boden-leer">Noch keine Werte in diesem Zeitraum.</p>
+        <p class="muted" id="boden-leer">Noch keine Werte gespeichert.</p>
       </article>
       <div class="row">
         <span class="muted">Gespeichert wird bei jedem Verbinden und danach alle 5 Minuten, solange die App verbunden ist.</span>

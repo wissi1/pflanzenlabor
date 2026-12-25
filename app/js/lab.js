@@ -27,22 +27,28 @@ const L = {
 };
 
 // Bodenwerte zum Speichern: bei jedem Verbinden sofort, danach alle 5 Minuten.
-// Meldet { typ: 'werte' | 'toepfe', ... } an app.js. Die Simulation wird nie gespeichert.
+// Ereignisse an app.js: 'jetzt' bei jedem Status, 'werte' zum Speichern, 'toepfe' mit Name und Eichung. Die Simulation wird nie gespeichert.
 const BODEN_ALLE_MS = 300e3;
 export const boden = new EventTarget();
 
 function bodenMelden() {
   const s = L.status, c = L.cfg;
-  if (!L.quelle || L.sim || !s || !c || Date.now() - L.bodenAt < BODEN_ALLE_MS) return;
+  if (!L.quelle || L.sim || !s || !c) return;
   const topf = [];
   c.topf.forEach((t, i) => {
     const b = s.boden[i];
     if (t.sensor && b.sig === 1) topf.push({ nr: i + 1, name: name(t), mv: b.mv, p: b.p });
   });
   if (!topf.length) return;
-  L.bodenAt = Date.now();
-  boden.dispatchEvent(new CustomEvent('werte', { detail: { t: L.bodenAt, topf } }));
+  const detail = { t: Date.now(), topf };
+  boden.dispatchEvent(new CustomEvent('jetzt', { detail }));
+  if (detail.t - L.bodenAt < BODEN_ALLE_MS) return;
+  L.bodenAt = detail.t;
+  boden.dispatchEvent(new CustomEvent('werte', { detail }));
 }
+
+// Der Boden ist nasser als die bisherige Grenze: diesen Wert als 100 % speichern.
+export const nassGrenze = (nr, mv) => senden(`topf ${nr} nass=${mv}`, `100 % ist jetzt ${mv} mV`);
 
 // ---------------- Meldungen ----------------
 let toastTimer;

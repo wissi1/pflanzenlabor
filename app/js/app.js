@@ -19,6 +19,8 @@ const state = {
   syncing: false,
   boot: null,
   seq: 0,
+  bodenAnsicht: localStorage.getItem('boden-ansicht') || 'jetzt',   // 'jetzt' oder ein Zeitraum
+  bodenJetzt: null,
   toepfe: [],   // Name und Eichung pro Topf, auch ohne Verbindung bekannt
 };
 
@@ -44,9 +46,56 @@ function bodenProzent(x) {
   return Math.max(0, Math.min(100, ((e.trocken - x.mv) / (e.trocken - e.nass)) * 100));
 }
 
+// Ansicht «Aktuell»: wo der Wert zwischen den Grenzen trocken und nass liegt.
+// Die Skala geht auf beiden Seiten über die Grenzen hinaus.
+const RAND = 12;
+function bodenJetztZeigen(e) {
+  const frisch = Date.now() - e.t < 30e3;
+  $('#boden-jetzt').replaceChildren(...e.topf.map((x) => {
+    const el = document.createElement('div');
+    const c = state.toepfe[x.nr - 1], p = bodenProzent(x);
+    el.innerHTML = `<header><h3></h3><span class="legend"></span></header>
+      <div class="pot-main"><div class="big"><span></span><small>%</small></div><div class="pot-right"></div></div>`;
+    el.querySelector('h3').textContent = c?.name || x.name;
+    el.querySelector('.legend').textContent = `${x.mv} mV, ${new Date(e.t).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })}`;
+    el.querySelector('.big span').textContent = p == null ? '–' : Math.round(p);
+    const rechts = el.querySelector('.pot-right');
+    if (!c || c.trocken - c.nass < 100) { rechts.innerHTML = '<p class="sub">Noch nicht geeicht (Seite Bauteile)</p>'; return el; }
+    const roh = ((c.trocken - x.mv) / (c.trocken - c.nass)) * 100;
+    const ort = (v) => Math.max(0, Math.min(100, RAND + (v * (100 - 2 * RAND)) / 100));
+    rechts.innerHTML = `<div class="meter"><i style="width:${ort(roh)}%"></i><b style="left:${ort(0)}%"></b><b style="left:${ort(100)}%"></b></div>
+      <div class="grenzen"><span>0 % trocken<br>${c.trocken} mV</span><span>100 % nass<br>${c.nass} mV</span></div>`;
+    if (x.mv < c.nass - 5) {
+      const h = document.createElement('p');
+      h.className = 'hint';
+      h.textContent = `Nasser als die Grenze für 100 %. `;
+      if (frisch) {
+        const b = Object.assign(document.createElement('button'), { className: 'link', textContent: `${x.mv} mV als 100 % übernehmen` });
+        b.addEventListener('click', () => labor.nassGrenze(x.nr, x.mv));
+        h.append(b);
+      }
+      rechts.append(h);
+    }
+    return el;
+  }));
+}
+
+let bodenLauf = 0;
 async function renderBoden() {
-  const now = Date.now(), span = RANGES[state.range];
+  const lauf = ++bodenLauf;
+  const jetzt = state.bodenAnsicht === 'jetzt';
+  $('#boden-jetzt').hidden = !jetzt;
+  $('#boden-charts').hidden = jetzt;
+  if (jetzt) {
+    const e = state.bodenJetzt || await store.bodenLetzter();
+    if (lauf !== bodenLauf) return;
+    $('#boden-leer').hidden = !!e;
+    bodenJetztZeigen(e || { t: 0, topf: [] });
+    return;
+  }
+  const now = Date.now(), span = RANGES[state.bodenAnsicht];
   const alle = await store.bodenRange(span === Infinity ? 0 : now - span);
+  if (lauf !== bodenLauf) return;   // inzwischen wurde umgeschaltet
   const kurven = new Map();
   for (const e of alle) {
     for (const x of e.topf) {
@@ -85,6 +134,19 @@ labor.boden.addEventListener('toepfe', async (e) => {
   await store.setMeta('toepfe', e.detail);
   renderBoden();
 });
+labor.boden.addEventListener('jetzt', (e) => {
+  state.bodenJetzt = e.detail;
+  if (state.bodenAnsicht === 'jetzt') renderBoden();
+});
+for (const b of document.querySelectorAll('#boden-ranges button')) {
+  b.classList.toggle('on', b.dataset.boden === state.bodenAnsicht);
+  b.addEventListener('click', () => {
+    state.bodenAnsicht = b.dataset.boden;
+    try { localStorage.setItem('boden-ansicht', state.bodenAnsicht); } catch {}
+    for (const x of document.querySelectorAll('#boden-ranges button')) x.classList.toggle('on', x === b);
+    renderBoden();
+  });
+}
 labor.boden.addEventListener('werte', async (e) => {
   try {
     await store.addBoden(e.detail);
@@ -304,12 +366,12 @@ $('#connect').addEventListener('click', async () => {
 });
 
 // ---------------- Bedienung ----------------
-for (const b of document.querySelectorAll('.ranges button')) {
+for (const b of document.querySelectorAll('#view-klima .ranges button')) {
   b.classList.toggle('on', b.dataset.range === state.range);
   b.addEventListener('click', () => {
     state.range = b.dataset.range;
     try { localStorage.setItem('range', state.range); } catch {}
-    for (const x of document.querySelectorAll('.ranges button')) x.classList.toggle('on', x.dataset.range === state.range);
+    for (const x of document.querySelectorAll('#view-klima .ranges button')) x.classList.toggle('on', x === b);
     reload();
   });
 }
@@ -360,6 +422,7 @@ $('#wipe').addEventListener('click', async () => {
   state.boot = null; state.seq = 0;
   await store.setMeta('offset', state.offset);
   await store.setMeta('toepfe', state.toepfe);
+  state.bodenJetzt = null;
   reload(); renderCount();
 });
 
